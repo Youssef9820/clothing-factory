@@ -25,7 +25,7 @@ class Batch(models.Model):
     coffee_type = models.ForeignKey(CoffeeType, on_delete=models.CASCADE, related_name='batches')
     date = models.DateField()
     weight_kg = models.DecimalField(max_digits=10, decimal_places=3)
-    price_per_kg = models.DecimalField(max_digits=10, decimal_places=2)
+    price_per_kg = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     total_cost = models.DecimalField(max_digits=10, decimal_places=2)
     paid_amount = models.DecimalField(max_digits=10, decimal_places=2, default=0)
 
@@ -135,7 +135,7 @@ class FlavorBatch(models.Model):
     flavor_type = models.ForeignKey(FlavorType, on_delete=models.CASCADE, related_name='flavor_batches')
     date = models.DateField()
     weight_kg = models.DecimalField(max_digits=10, decimal_places=3)
-    price_per_kg = models.DecimalField(max_digits=10, decimal_places=2)
+    price_per_kg = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     total_cost = models.DecimalField(max_digits=10, decimal_places=2)
     paid_amount = models.DecimalField(max_digits=10, decimal_places=2, default=0)
 
@@ -192,7 +192,9 @@ class SalesOrder(models.Model):
     # coffee_type is null=True to allow selling Roasted Blends in the future
     coffee_type = models.ForeignKey(CoffeeType, on_delete=models.CASCADE, null=True, blank=True)
     product_type = models.CharField(max_length=10, choices=PRODUCT_TYPES, default='green')
-    
+    roast_level = models.CharField(max_length=20, choices=RoastedInventory.ROAST_LEVELS, null=True, blank=True)
+    blend = models.ForeignKey('Blend', on_delete=models.CASCADE, null=True, blank=True, related_name='sales')
+
     date = models.DateField()
     weight_kg = models.DecimalField(max_digits=10, decimal_places=3)
     price_per_kg = models.DecimalField(max_digits=10, decimal_places=2)
@@ -269,3 +271,13 @@ class RoastRecipeIngredient(models.Model):
     blended_item = models.ForeignKey('BlendedInventory', on_delete=models.CASCADE, null=True, blank=True)
     flavor_type = models.ForeignKey('FlavorType', on_delete=models.CASCADE, null=True, blank=True)
     standard_weight_kg = models.DecimalField(max_digits=10, decimal_places=3)
+
+class SalesOrderRoastedUsage(models.Model):
+    """Tracks which specific roasted blend/level was taken for a sale"""
+    sales_order = models.ForeignKey('SalesOrder', on_delete=models.CASCADE, related_name='roasted_usages')
+    roasted_inventory = models.ForeignKey('RoastedInventory', on_delete=models.CASCADE)
+    weight_used = models.DecimalField(max_digits=10, decimal_places=3)
+    cost_at_sale = models.DecimalField(max_digits=10, decimal_places=2)
+
+    def __str__(self):
+        return f"{self.weight_used}kg of {self.roasted_inventory} for INV-{self.sales_order.id}"    

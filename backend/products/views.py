@@ -5,11 +5,14 @@ from django.db.models.functions import TruncMonth
 from rest_framework import generics
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.permissions import AllowAny
 from .models import (CoffeeType, Batch, Payment, Blend, BlendIngredient, BlendedInventory, 
 ProductionLog, RoastedInventory, RoastingLog, ProductionBatchUsage, FlavorType, FlavorBatch,
  FlavorPayment, SalesOrderBatchUsage , Customer, SalesOrder, SalesPayment, RoastIngredientUsage,
- RoastRecipe, RoastRecipeIngredient
+ RoastRecipe, RoastRecipeIngredient, SalesOrderRoastedUsage, 
 )
+
 from .serializers import (
     CoffeeTypeSerializer, BatchSerializer, BlendSerializer, 
     BlendedInventorySerializer, RoastedInventorySerializer, FlavorTypeSerializer, FlavorBatchSerializer,
@@ -223,10 +226,13 @@ def inventory_costs_report(request):
     inv_type = request.query_params.get('type', 'green')
     report_data = []
 
+    # Filter selection logic
     if inv_type == 'green':
         items = CoffeeType.objects.all()
     elif inv_type == 'blended':
         items = BlendedInventory.objects.all()
+    elif inv_type in ['light', 'medium', 'dark', 'specialty']:
+        items = RoastedInventory.objects.filter(roast_level=inv_type)
     else:
         items = FlavorType.objects.all()
 
@@ -236,29 +242,28 @@ def inventory_costs_report(request):
         
         if inv_type == 'green':
             name = item.name
-            # Sum from Green Coffee Batches
             for b in item.batches.all():
                 t_prod += sum(u.weight_used for u in b.usages.all())
                 t_sales += sum(u.weight_used for u in b.sales_usages.all())
         
         elif inv_type == 'blended':
             name = item.blend.name
-            # Sum from Roasting Logs (Input weight is what left the blended inventory)
             t_prod = sum(log.input_weight for log in RoastingLog.objects.filter(blend=item.blend))
-            # Sum from SalesOrders where product_type is 'blended'
-            # Note: We filter by product_id matching this inventory ID
-            t_sales = sum(o.weight_kg for o in SalesOrder.objects.filter(product_type='blended')) # Simplified for now
+            t_sales = sum(o.weight_kg for o in SalesOrder.objects.filter(product_type='blended'))
+
+        elif inv_type in ['light', 'medium', 'dark', 'specialty']:
+            name = f"{item.blend.name}"
+            # Usage for roasted is purely Sales (from our new Roasted Usage table)
+            t_sales = sum(u.weight_used for u in item.salesorderroastedusage_set.all())
+            t_prod = 0 
 
         else: # flavors
             name = item.name
-            # Sum from Flavor Batches
             for fb in item.flavor_batches.all():
                 t_sales += sum(u.weight_used for u in fb.sales_usages.all()) if hasattr(fb, 'sales_usages') else 0
 
         usage_total = t_prod + t_sales
         book_bal = item.total_weight
-        
-        # Calculate opening (Starting) values
         opening_qty = book_bal + usage_total
         avg_p = (item.total_value / book_bal) if book_bal > 0 else 0
         opening_c = item.total_value + (usage_total * avg_p)
@@ -285,6 +290,10 @@ def update_physical_balance(request):
     
     if inv_type == 'green':
         obj = CoffeeType.objects.get(id=item_id)
+    elif inv_type == 'blended':
+        obj = BlendedInventory.objects.get(id=item_id)
+    elif inv_type in ['light', 'medium', 'dark', 'specialty']:
+        obj = RoastedInventory.objects.get(id=item_id)
     else:
         obj = FlavorType.objects.get(id=item_id)
         
@@ -318,7 +327,7 @@ def settle_flavor_payment(request):
     FlavorPayment.objects.create(batch=batch, amount=amount)
     return Response({'status': 'success'})
 
-def process_sales_order(customer_id, coffee_type_id, weight_to_sell, price_per_kg, date):
+def process_sales_order(customer_id, coffee_type_id, weight_to_sell, price_per_kg, order_date):
     coffee_type = CoffeeType.objects.get(id=coffee_type_id)
     customer = Customer.objects.get(id=customer_id)
     
@@ -326,11 +335,11 @@ def process_sales_order(customer_id, coffee_type_id, weight_to_sell, price_per_k
     total_amount = weight_to_sell * price_per_kg
     order = SalesOrder.objects.create(
         customer=customer,
-        coffee_type=coffee_type,
-        date=date,
-        weight_kg=weight_to_sell,
-        price_per_kg=price_per_kg,
-        total_amount=total_amount
+        date=order_date,
+        weight_kg=0,
+        price_per_kg=0, # Placeholder to satisfy the database
+        total_amount=0,
+        status='credit'
     )
 
     remaining_to_fulfill = weight_to_sell
@@ -369,6 +378,7 @@ def process_sales_order(customer_id, coffee_type_id, weight_to_sell, price_per_k
     return order
 
 @api_view(['POST'])
+@permission_classes([AllowAny])
 @transaction.atomic
 def create_sale(request):
     data = request.data
@@ -381,8 +391,7 @@ def create_sale(request):
 
     customer = Customer.objects.get(id=customer_id)
     
-    # 1. Create the Invoice Header (SalesOrder)
-    # We set totals to 0 and update them after looping through items
+    # 1. Create the Invoice Header
     order = SalesOrder.objects.create(
         customer=customer,
         date=order_date,
@@ -396,7 +405,7 @@ def create_sale(request):
     total_fifo_cost = decimal.Decimal(0)
     total_weight = decimal.Decimal(0)
 
-    # 2. Loop through the "Infinity" items
+    # 2. Loop through the items
     for item in items_data:
         p_type = item.get('product_type')
         p_id = item.get('product_id')
@@ -405,63 +414,79 @@ def create_sale(request):
         
         if qty <= 0: continue
 
-        item_revenue = qty * price_per_unit
-        grand_total_revenue += item_revenue
+        grand_total_revenue += (qty * price_per_unit)
         total_weight += qty
 
-        # --- FIFO Deductions ---
+        # --- CASE: GREEN COFFEE ---
         if p_type == 'green':
             coffee_type = CoffeeType.objects.get(id=p_id)
-            if coffee_type.total_weight < qty:
-                raise Exception(f"Shortage of {coffee_type.name}")
-
             batches = Batch.objects.filter(coffee_type=coffee_type, weight_kg__gt=0).order_by('date')
             remaining = qty
             for b in batches:
                 if remaining <= 0: break
                 take = min(b.weight_kg, remaining)
                 cost = take * b.price_per_kg
-                
-                # Link this specific batch to this Invoice
-                SalesOrderBatchUsage.objects.create(
-                    sales_order=order, 
-                    batch=b, 
-                    weight_used=take, 
-                    cost_at_sale=cost
-                )
-                
+                SalesOrderBatchUsage.objects.create(sales_order=order, batch=b, weight_used=take, cost_at_sale=cost)
                 b.weight_kg -= take
                 b.save()
                 total_fifo_cost += cost
                 remaining -= take
 
-        # (Add Roasted/Flavor logic here later)
+        # --- CASE: ROASTED COFFEE (FIXED) ---
+        elif p_type == 'roasted':
+            # p_id here is the ID of the RoastedInventory row
+            inv = RoastedInventory.objects.get(id=p_id)
+            
+            if inv.total_weight < qty:
+                raise Exception(f"Shortage of {inv.blend.name}")
+            
+            unit_cost = inv.total_value / inv.total_weight
+            item_cost = qty * unit_cost
+            
+            # Record the usage so it shows up in the "Roasted Details" page
+            SalesOrderRoastedUsage.objects.create(
+                sales_order=order,
+                roasted_inventory=inv,
+                weight_used=qty,
+                cost_at_sale=item_cost
+            )
 
-    # 3. Apply Discount
+            inv.total_weight -= qty
+            inv.total_value -= item_cost
+            inv.save()
+            total_fifo_cost += item_cost
+
+        # --- CASE: FLAVORS ---
+        elif p_type == 'flavor':
+            flavor_type = FlavorType.objects.get(id=p_id)
+            f_batches = FlavorBatch.objects.filter(flavor_type=flavor_type, weight_kg__gt=0).order_by('date')
+            remaining = qty
+            for fb in f_batches:
+                if remaining <= 0: break
+                take = min(fb.weight_kg, remaining)
+                cost = take * fb.price_per_kg
+                fb.weight_kg -= take
+                fb.save()
+                total_fifo_cost += cost
+                remaining -= take
+
+    # 3. Finalize Totals
     discount_val = decimal.Decimal(data.get('discount_amount') or 0)
-    final_total = grand_total_revenue - discount_val
-
-    # 4. Update Header with Final Numbers
-    order.total_amount = final_total
+    order.total_amount = grand_total_revenue - discount_val
     order.weight_kg = total_weight
     order.total_fifo_cost = total_fifo_cost
-    order.profit = final_total - total_fifo_cost
+    order.profit = order.total_amount - total_fifo_cost
     
-    # 5. Handle Initial Payment
+    # 4. Handle Payment
     init_pay = decimal.Decimal(data.get('initial_payment_amount') or 0)
     if init_pay > 0:
         SalesPayment.objects.create(sales_order=order, amount=init_pay, date=order_date)
-        if init_pay >= final_total:
-            order.status = 'paid'
-        else:
-            order.status = 'partial'
+        if init_pay >= order.total_amount: order.status = 'paid'
+        else: order.status = 'partial'
     
     order.save()
     return Response({"status": "success", "order_id": order.id})
 
-from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import AllowAny
-# ... other imports ...
 
 @api_view(['POST'])
 @permission_classes([AllowAny]) # FIX: This prevents the 403 error in development
@@ -528,6 +553,7 @@ class RoastedInventoryListView(generics.ListAPIView):
     serializer_class = RoastedInventorySerializer
 
 @api_view(['GET'])
+@permission_classes([AllowAny])
 def financial_dashboard(request):
     # 1. TOTAL SALES & PROFITS (FIFO)
     sales = SalesOrder.objects.all()
@@ -536,15 +562,15 @@ def financial_dashboard(request):
     total_net_profit = total_revenue - total_fifo_cost
 
     # 2. DEBT ANALYSIS
-    # What you owe (Suppliers)
+    # Supplier Debt (What you owe)
     green_debt = sum(b.total_cost - b.paid_amount for b in Batch.objects.all())
     flavor_debt = sum(fb.total_cost - fb.paid_amount for fb in FlavorBatch.objects.all())
     total_supplier_debt = green_debt + flavor_debt
 
-    # What customers owe you
-    total_customer_debt = sum(o.total_amount - o.paid_amount for o in SalesOrder.objects.all())
+    # Customer Debt (What they owe you)
+    total_customer_debt = sum(o.remaining_debt for o in sales)
 
-    # 3. INVENTORY ASSETS (Current Value)
+    # 3. INVENTORY ASSET VALUE (Current warehouse value)
     stock_value = (
         sum(ct.total_value for ct in CoffeeType.objects.all()) +
         sum(bi.total_value for bi in BlendedInventory.objects.all()) +
@@ -552,31 +578,49 @@ def financial_dashboard(request):
         sum(ft.total_value for ft in FlavorType.objects.all())
     )
 
-    # 4. MONTHLY BREAKDOWN
+    # 4. MONTHLY PERFORMANCE
     monthly_stats = SalesOrder.objects.annotate(month=TruncMonth('date')).values('month').annotate(
         revenue=Sum('total_amount'),
         profit=Sum('profit')
     ).order_by('-month')
 
-    # 5. ALL CASH TRANSACTIONS (Money In/Out)
-    # Money In
-    money_in = SalesPayment.objects.all().values('date', 'amount', 'sales_order__customer__name').order_by('-date')
-    # Money Out
-    money_out_green = Payment.objects.all().values('date', 'amount', 'batch__coffee_type__name').order_by('-date')
-    money_out_flavor = FlavorPayment.objects.all().values('date', 'amount', 'batch__flavor_type__name').order_by('-date')
+    # 5. CASH FLOW (Actual Money moving in and out)
+    # Money In: From Customers
+    money_in = SalesPayment.objects.all().order_by('-date')
+    in_data = [{
+        "date": p.date, 
+        "amount": float(p.amount), 
+        "sales_order__customer__name": p.sales_order.customer.name
+    } for p in money_in]
+
+    # Money Out: To Green Coffee Suppliers
+    money_out_green = Payment.objects.all().order_by('-date')
+    out_green = [{
+        "date": p.date, 
+        "amount": float(p.amount), 
+        "batch__coffee_type__name": p.batch.coffee_type.name
+    } for p in money_out_green]
+
+    # Money Out: To Flavor Suppliers
+    money_out_flavor = FlavorPayment.objects.all().order_by('-date')
+    out_flavor = [{
+        "date": p.date, 
+        "amount": float(p.amount), 
+        "batch__flavor_type__name": p.batch.flavor_type.name
+    } for p in money_out_flavor]
 
     return Response({
         "summary": {
-            "total_revenue": total_revenue,
-            "total_net_profit": total_net_profit,
-            "total_supplier_debt": total_supplier_debt,
-            "total_customer_debt": total_customer_debt,
-            "inventory_asset_value": stock_value,
+            "total_revenue": float(total_revenue),
+            "total_net_profit": float(total_net_profit),
+            "total_supplier_debt": float(total_supplier_debt),
+            "total_customer_debt": float(total_customer_debt),
+            "inventory_asset_value": float(stock_value),
         },
         "monthly_stats": list(monthly_stats),
         "transactions": {
-            "in": list(money_in),
-            "out": list(money_out_green) + list(money_out_flavor)
+            "in": in_data,
+            "out": out_green + out_flavor
         }
     })
 
@@ -639,31 +683,35 @@ def roasted_item_detail(request, pk):
     try:
         item = RoastedInventory.objects.get(pk=pk)
         
-        # 1. Incoming: All roasting logs for this Blend + Roast Level
+        # 1. Incoming: All roasting logs for this specific shelf
         incoming = RoastingLog.objects.filter(
             blend=item.blend, 
             roast_level=item.roast_level
         ).order_by('-date')
         
-        # 2. Outgoing: All sales of this specific roasted product
-        # Note: We filter by product_type and the target blend ID
-        outgoing = SalesOrder.objects.filter(
-            product_type='roasted',
-            # We assume product_id sent in create_sale matches the blend_id
-            # You might need to adjust this filter based on how you save Sales
-        ).order_by('-date')
+        # 2. Outgoing: Find all sales through the new Usage table
+        # This ensures multi-item invoices show up correctly
+        usage_records = SalesOrderRoastedUsage.objects.filter(roasted_inventory=item).order_by('-sales_order__date')
+        
+        outgoing_data = []
+        for usage in usage_records:
+            outgoing_data.append({
+                "id": usage.sales_order.id,
+                "customer_name": usage.sales_order.customer.name,
+                "date": usage.sales_order.date,
+                "weight_kg": float(usage.weight_used),
+                "price_per_kg": float(usage.sales_order.total_amount / usage.sales_order.weight_kg) if usage.sales_order.weight_kg > 0 else 0
+            })
 
         return Response({
             "id": item.id,
             "name": item.blend.name,
-"roast_level_id": item.roast_level, # This is the ID the frontend needs
-            "current_weight": item.total_weight,
+            "roast_level": item.get_roast_level_display(),
             "roast_level_id": item.roast_level,
             "current_weight": item.total_weight,
             "current_value": item.total_value,
-            "physical_balance": item.physical_balance,
             "incoming": RoastingLogSerializer(incoming, many=True).data,
-            "outgoing": SalesOrderSerializer(outgoing, many=True).data
+            "outgoing": outgoing_data # Now powered by the usage table
         })
     except RoastedInventory.DoesNotExist:
-        return Response({"error": "Not found"}, status=404)    
+        return Response({"error": "Not found"}, status=404)
