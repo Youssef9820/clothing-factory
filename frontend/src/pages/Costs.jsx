@@ -232,12 +232,26 @@ const Costs = ({ lang }) => {
     >
       {lang === 'ar' ? 'البن الأخضر' : 'Green Coffee'}
     </button>
-    <button 
+<button 
       className={`pb-2 px-4 font-black transition-all ${activeSubTab === 'blended' ? 'border-b-4 border-blue-600 text-blue-600' : 'text-gray-400'}`}
       onClick={() => setActiveSubTab('blended')}
     >
       {lang === 'ar' ? 'التوليفات' : 'Blended'}
     </button>
+    
+    {/* Roasted Categories */}
+    {['light', 'medium', 'dark', 'specialty'].map(lvl => (
+      <button 
+        key={lvl}
+        className={`pb-2 px-2 text-[10px] font-black transition-all ${activeSubTab === lvl ? 'border-b-4 border-orange-500 text-orange-600' : 'text-gray-400'}`}
+        onClick={() => setActiveSubTab(lvl)}
+      >
+        {lvl === 'light' ? (lang === 'ar' ? 'فاتح' : 'Light') : 
+         lvl === 'medium' ? (lang === 'ar' ? 'وسط' : 'Medium') : 
+         lvl === 'dark' ? (lang === 'ar' ? 'غامق' : 'Dark') : 'Specialty'}
+      </button>
+    ))}
+
     <button 
       className={`pb-2 px-4 font-black transition-all ${activeSubTab === 'flavor' ? 'border-b-4 border-pink-600 text-pink-600' : 'text-gray-400'}`}
       onClick={() => setActiveSubTab('flavor')}
@@ -282,8 +296,12 @@ const Costs = ({ lang }) => {
         ) : (
           <div className="overflow-x-auto">
             <table className="min-w-full text-[12px] text-center border-collapse">
-              <thead className={`${activeSubTab === 'green' ? 'bg-[#556B2F]' : activeSubTab === 'blended' ? 'bg-blue-700' : 'bg-pink-700'} text-white`}>
-                <tr className="divide-x divide-white/20">
+<thead className={`${
+  activeSubTab === 'green' ? 'bg-[#556B2F]' : 
+  activeSubTab === 'blended' ? 'bg-blue-700' : 
+  ['light', 'medium', 'dark', 'specialty'].includes(activeSubTab) ? 'bg-orange-700' : 
+  'bg-pink-700'} text-white`}>
+                    <tr className="divide-x divide-white/20">
                   <th 
                     className="p-2 cursor-pointer hover:bg-[#3E2723] transition-colors"
                     onClick={() => handleSort('name')}
@@ -365,16 +383,25 @@ const Costs = ({ lang }) => {
                       <td className="p-3 font-bold text-left">{item.name}</td>
                       <td className="p-3 text-gray-500">{parseFloat(item.opening_stock).toFixed(2)}</td>
                       <td className="p-3 text-gray-500">{parseFloat(item.opening_cost).toFixed(2)}</td>
-                      <td className="p-3">
+<td className="p-3">
   <div className="flex flex-col items-center">
     <span className="font-bold text-red-500">-{parseFloat(item.usage_qty).toFixed(2)}</span>
-    <div className="flex gap-2 text-[9px] opacity-60 font-bold">
-      <span>{activeSubTab === 'blended' ? 'R: ' : 'P: '}{item.prod_usage.toFixed(1)}</span>
-      <span>S: {item.sales_usage.toFixed(1)}</span>
+    <div className="flex gap-2 text-[9px] opacity-60 font-black">
+      {/* If Green: Show Production (P) & Sales (S) */}
+      {activeSubTab === 'green' && (
+        <><span>P: {item.prod_usage.toFixed(1)}</span><span>S: {item.sales_usage.toFixed(1)}</span></>
+      )}
+      {/* If Blended: Show Roasting (R) & Sales (S) */}
+      {activeSubTab === 'blended' && (
+        <><span>R: {item.prod_usage.toFixed(1)}</span><span>S: {item.sales_usage.toFixed(1)}</span></>
+      )}
+      {/* If Roasted Shelves or Flavors: Show only Sales (S) */}
+      {['light', 'medium', 'dark', 'specialty', 'flavor'].includes(activeSubTab) && (
+        <span>S: {item.sales_usage.toFixed(1)}</span>
+      )}
     </div>
   </div>
 </td>
-
                       <td className="p-3 font-black bg-gray-50">{parseFloat(item.book_balance).toFixed(3)}</td>
 
                       <td className="p-2 bg-orange-50">

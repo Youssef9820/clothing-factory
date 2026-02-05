@@ -509,19 +509,10 @@ const SalesHistory = ({ lang }) => {
                                   </p>
                                 </div>
 
-                                {/* FIFO Cost */}
-                                <div className="bg-gradient-to-br from-orange-50 to-red-50 p-4 rounded-2xl border-2 border-orange-200">
-                                  <p className="text-xs font-bold text-gray-500 uppercase mb-2">
-                                    {lang === 'ar' ? 'التكلفة الشرائية (FIFO)' : 'Purchase Cost (FIFO)'}
-                                  </p>
-                                  <p className="font-black text-red-700 text-2xl">
-                                    {parseFloat(order.total_fifo_cost).toFixed(2)}
-                                    <span className="text-sm text-gray-500 ml-2">EGP</span>
-                                  </p>
-                                </div>
+
 
                                 {/* Profit Highlight */}
-                                <div className="bg-gradient-to-br from-green-50 to-emerald-50 p-6 rounded-2xl border-2 border-green-300 shadow-md">
+<div className="bg-gradient-to-br from-green-50 to-emerald-50 p-10 rounded-3xl border-2 border-green-300 shadow-lg mt-4">
                                   <div className="flex items-center justify-between">
                                     <div>
                                       <p className="text-xs font-bold text-green-700 uppercase mb-2 flex items-center gap-2">

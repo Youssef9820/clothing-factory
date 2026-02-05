@@ -43,7 +43,13 @@ const NewSale = ({ lang }) => {
         setInventories({
           green: green.data,
           blended: blend.data.map(b => ({ id: b.id, name: b.blend_name, total_weight: b.total_weight })),
-          roasted: roast.data.map(r => ({ id: r.id, name: r.blend_name, total_weight: r.total_weight })),
+          roasted: roast.data.map(r => ({ 
+  id: r.id, 
+  name: r.blend_name, 
+  total_weight: r.total_weight, 
+  total_value: r.total_value,
+  roast_level: r.roast_level // CRITICAL: This allows the filter to work
+})),
           flavor: flavors.data
         });
         setLoading(false);
@@ -120,10 +126,11 @@ const NewSale = ({ lang }) => {
     return Object.keys(newErrors).length === 0;
   };
 
-  const addItem = (type = 'green', prodId = '', weight = '', price = '', name = '') => {
+  const addItem = (type = 'green', prodId = '', weight = '', price = '', name = '', rLevel = 'medium') => {
     setItems([...items, { 
       product_type: type, 
       product_id: prodId, 
+      roast_level: type === 'roasted' ? rLevel : '', // Added this line
       name, 
       weight, 
       price_per_kg: price, 
@@ -370,8 +377,31 @@ const NewSale = ({ lang }) => {
                     </select>
                   </div>
 
-                  {/* Product */}
-                  <div className="md:col-span-3">
+ {/* Roast Level (Only shows for Roasted Type) */}
+                  {item.product_type === 'roasted' && (
+                    <div className="md:col-span-2">
+                      <label className="text-xs font-bold text-orange-500 uppercase flex items-center gap-1 mb-2">
+                        <i className="fas fa-temperature-high"></i>
+                        {lang === 'ar' ? 'درجة التحميص' : 'Roast Level'}
+                      </label>
+                      <select 
+                        className="w-full p-3 bg-orange-50 border-2 border-orange-200 rounded-xl text-sm font-black text-orange-700 outline-none focus:ring-2 focus:ring-orange-400 transition-all"
+                        value={item.roast_level}
+                        onChange={e => {
+                          updateItem(idx, 'roast_level', e.target.value);
+                          updateItem(idx, 'product_id', ''); // Clear selected product when level changes
+                        }}
+                      >
+                        <option value="light">{lang === 'ar' ? 'فاتح' : 'Light'}</option>
+                        <option value="medium">{lang === 'ar' ? 'وسط' : 'Medium'}</option>
+                        <option value="dark">{lang === 'ar' ? 'غامق' : 'Dark'}</option>
+                        <option value="specialty">Specialty</option>
+                      </select>
+                    </div>
+                  )}
+
+                  {/* Product Selection (Filtered by Roast Level if applicable) */}
+                  <div className={item.product_type === 'roasted' ? "md:col-span-3" : "md:col-span-5"}>
                     <label className="text-xs font-bold text-gray-500 uppercase flex items-center gap-1 mb-2">
                       <i className="fas fa-coffee"></i>
                       {lang === 'ar' ? 'الصنف' : 'Product'}
@@ -391,11 +421,20 @@ const NewSale = ({ lang }) => {
                       }}
                     >
                       <option value="">--</option>
-                      {inventories[item.product_type]?.map(i => (
-                        <option key={i.id} value={i.id}>
-                          {i.name} ({parseFloat(i.total_weight || 0).toFixed(1)}kg)
-                        </option>
-                      ))}
+                      {item.product_type === 'roasted' 
+                        ? inventories.roasted
+                            .filter(i => i.roast_level === item.roast_level) // Only show products for selected level
+                            .map(i => (
+                              <option key={i.id} value={i.id}>
+                                {i.name} ({parseFloat(i.total_weight || 0).toFixed(1)}kg)
+                              </option>
+                            ))
+                        : inventories[item.product_type]?.map(i => (
+                            <option key={i.id} value={i.id}>
+                              {i.name} ({parseFloat(i.total_weight || 0).toFixed(1)}kg)
+                            </option>
+                          ))
+                      }
                     </select>
                     {errors[`item_${idx}_product`] && (
                       <p className="text-red-500 text-xs mt-1 flex items-center gap-1">

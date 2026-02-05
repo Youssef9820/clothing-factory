@@ -3,12 +3,16 @@ import axios from 'axios';
 
 // Toast notification component
 const Toast = ({ message, type, onClose }) => (
-  <div className={`fixed top-4 right-4 z-[100] animate-slide-in ${
-    type === 'success' ? 'bg-green-500' : type === 'error' ? 'bg-red-500' : 'bg-blue-500'
-  } text-white px-6 py-4 rounded-xl shadow-2xl flex items-center gap-3`}>
+  <div
+    className={`fixed top-4 right-4 z-[100] animate-slide-in ${
+      type === 'success' ? 'bg-green-500' : type === 'error' ? 'bg-red-500' : 'bg-blue-500'
+    } text-white px-6 py-4 rounded-xl shadow-2xl flex items-center gap-3`}
+  >
     <span className="text-xl">{type === 'success' ? '✓' : type === 'error' ? '⚠' : 'ℹ'}</span>
     <span className="font-bold">{message}</span>
-    <button onClick={onClose} className="ml-4 text-2xl hover:scale-110 transition">&times;</button>
+    <button onClick={onClose} className="ml-4 text-2xl hover:scale-110 transition">
+      &times;
+    </button>
   </div>
 );
 
@@ -21,110 +25,109 @@ const LoadingSpinner = () => (
 
 const translations = {
   en: {
-    title: "Green Coffee Inventory",
-    addType: "+ Add Coffee Type",
-    addInventory: "+ Add Inventory",
-    coffeeType: "Coffee Type",
-    totalWeight: "Total Weight",
-    actions: "Actions",
-    save: "Save",
-    cancel: "Cancel",
-    langBtn: "العربية",
-    noData: "No types found. Add a type first.",
-    details: "Details",
-    close: "Close",
-    totalDebt: "Total Debt",
-    totalValue: "Total Inventory Value",
-    inventoryValue: "Inventory Value",
-    date: "Date",
-    qty: "Qty",
-    pricePerKg: "Price/kg",
-    total: "Total",
-    settle: "Settle",
-    paid: "Paid",
-    activityHistory: "Activity History",
-    noBatches: "No batches yet",
-    selectType: "Select Type",
-    weightKg: "Weight (kg)",
-    pricePer: "Price/kg",
-    totalCost: "Total Cost",
-    paymentStatus: "Payment Status",
-    fullPayment: "Full Payment",
-    fullCredit: "Full Credit",
-    orEnter: "Or enter amount paid...",
-    settleDebt: "Settle Debt",
-    full: "Full",
-    credit: "Credit",
-    partial: "Partial",
-    enterAmount: "Enter amount...",
-    amountToPay: "Amount to pay:",
-    confirmPayment: "Confirm Payment",
-    typeNamePlaceholder: "Coffee name here...",
-    errorSelectType: "Please select type and enter weight",
-    errorPositiveWeight: "Weight must be positive",
-    errorPositivePrice: "Price cannot be negative",
-    errorPaymentExceeds: "Payment exceeds total cost",
-    successTypeAdded: "Coffee type added successfully!",
-    successBatchAdded: "Inventory added successfully!",
-    successPaymentSettled: "Payment settled successfully!",
-    errorServer: "Server error. Please try again.",
-    errorFetchData: "Failed to load data",
-    remaining: "Remaining",
-    loading: "Loading..."
-    
+    title: 'Green Coffee Inventory',
+    addType: '+ Add Coffee Type',
+    addInventory: '+ Add Inventory',
+    coffeeType: 'Coffee Type',
+    totalWeight: 'Total Weight',
+    actions: 'Actions',
+    save: 'Save',
+    cancel: 'Cancel',
+    langBtn: 'العربية',
+    noData: 'No types found. Add a type first.',
+    details: 'Details',
+    close: 'Close',
+    totalDebt: 'Total Debt',
+    totalValue: 'Total Inventory Value',
+    inventoryValue: 'Inventory Value',
+    date: 'Date',
+    qty: 'Qty',
+    pricePerKg: 'Price/kg',
+    total: 'Total',
+    settle: 'Settle',
+    paid: 'Paid',
+    activityHistory: 'Activity History',
+    noBatches: 'No batches yet',
+    selectType: 'Select Type',
+    weightKg: 'Weight (kg)',
+    pricePer: 'Price/kg',
+    totalCost: 'Total Cost',
+    paymentStatus: 'Payment Status',
+    fullPayment: 'Full Payment',
+    fullCredit: 'Full Credit',
+    orEnter: 'Or enter amount paid...',
+    settleDebt: 'Settle Debt',
+    full: 'Full',
+    credit: 'Credit',
+    partial: 'Partial',
+    enterAmount: 'Enter amount...',
+    amountToPay: 'Amount to pay:',
+    confirmPayment: 'Confirm Payment',
+    typeNamePlaceholder: 'Coffee name here...',
+    errorSelectType: 'Please select type and enter weight',
+    errorPositiveWeight: 'Weight must be positive',
+    errorPositivePrice: 'Price cannot be negative',
+    errorPaymentExceeds: 'Payment exceeds total cost',
+    successTypeAdded: 'Coffee type added successfully!',
+    successBatchAdded: 'Inventory added successfully!',
+    successPaymentSettled: 'Payment settled successfully!',
+    errorServer: 'Server error. Please try again.',
+    errorFetchData: 'Failed to load data',
+    remaining: 'Remaining',
+    loading: 'Loading...',
   },
   ar: {
-    title: "مخزون البن الأخضر",
-    addType: "+ إضافة نوع بن",
-    addInventory: "+ إضافة مخزون",
-    coffeeType: "نوع البن",
-    totalWeight: "إجمالي الوزن",
-    actions: "إجراءات",
-    save: "حفظ",
-    cancel: "إلغاء",
-    langBtn: "English",
-    noData: "لا توجد أنواع. أضف نوعاً أولاً.",
-    details: "التفاصيل",
-    close: "إغلاق",
-    totalDebt: "إجمالي المديونية (آجل)",
-    totalValue: "إجمالي قيمة المخزون",
-    inventoryValue: "سعر المخزون",
-    date: "التاريخ",
-    qty: "الكمية",
-    pricePerKg: "سعر الكيلو",
-    total: "الإجمالي",
-    settle: "تسوية",
-    paid: "مدفوع",
-    activityHistory: "سجل النشاط",
-    noBatches: "لا توجد شحنات بعد",
-    selectType: "اختر النوع",
-    weightKg: "الوزن (كجم)",
-    pricePer: "سعر الكيلو",
-    totalCost: "التكلفة الإجمالية",
-    paymentStatus: "حالة الدفع للمورد",
-    fullPayment: "دفع كامل",
-    fullCredit: "آجل كلي",
-    orEnter: "أو اكتب المبلغ المدفوع...",
-    settleDebt: "تسوية مديونية",
-    full: "كامل",
-    credit: "آجل",
-    partial: "جزء",
-    enterAmount: "أدخل المبلغ...",
-    amountToPay: "سيتم دفع:",
-    confirmPayment: "تأكيد العملية",
-    typeNamePlaceholder: "اسم البن هنا...",
-    errorSelectType: "الرجاء اختيار النوع وإدخال الوزن",
-    errorPositiveWeight: "الوزن يجب أن يكون موجباً",
-    errorPositivePrice: "السعر لا يمكن أن يكون سالباً",
-    errorPaymentExceeds: "المبلغ المدفوع يتجاوز الإجمالي",
-    successTypeAdded: "تم إضافة نوع البن بنجاح!",
-    successBatchAdded: "تم إضافة المخزون بنجاح!",
-    successPaymentSettled: "تم تسوية الدفع بنجاح!",
-    errorServer: "خطأ في الخادم. حاول مرة أخرى.",
-    errorFetchData: "فشل تحميل البيانات",
-    remaining: "المتبقي",
-    loading: "جاري التحميل..."
-  }
+    title: 'مخزون البن الأخضر',
+    addType: '+ إضافة نوع بن',
+    addInventory: '+ إضافة مخزون',
+    coffeeType: 'نوع البن',
+    totalWeight: 'إجمالي الوزن',
+    actions: 'إجراءات',
+    save: 'حفظ',
+    cancel: 'إلغاء',
+    langBtn: 'English',
+    noData: 'لا توجد أنواع. أضف نوعاً أولاً.',
+    details: 'التفاصيل',
+    close: 'إغلاق',
+    totalDebt: 'إجمالي المديونية (آجل)',
+    totalValue: 'إجمالي قيمة المخزون',
+    inventoryValue: 'سعر المخزون',
+    date: 'التاريخ',
+    qty: 'الكمية',
+    pricePerKg: 'سعر الكيلو',
+    total: 'الإجمالي',
+    settle: 'تسوية',
+    paid: 'مدفوع',
+    activityHistory: 'سجل النشاط',
+    noBatches: 'لا توجد شحنات بعد',
+    selectType: 'اختر النوع',
+    weightKg: 'الوزن (كجم)',
+    pricePer: 'سعر الكيلو',
+    totalCost: 'التكلفة الإجمالية',
+    paymentStatus: 'حالة الدفع للمورد',
+    fullPayment: 'دفع كامل',
+    fullCredit: 'آجل كلي',
+    orEnter: 'أو اكتب المبلغ المدفوع...',
+    settleDebt: 'تسوية مديونية',
+    full: 'كامل',
+    credit: 'آجل',
+    partial: 'جزء',
+    enterAmount: 'أدخل المبلغ...',
+    amountToPay: 'سيتم دفع:',
+    confirmPayment: 'تأكيد العملية',
+    typeNamePlaceholder: 'اسم البن هنا...',
+    errorSelectType: 'الرجاء اختيار النوع وإدخال الوزن',
+    errorPositiveWeight: 'الوزن يجب أن يكون موجباً',
+    errorPositivePrice: 'السعر لا يمكن أن يكون سالباً',
+    errorPaymentExceeds: 'المبلغ المدفوع يتجاوز الإجمالي',
+    successTypeAdded: 'تم إضافة نوع البن بنجاح!',
+    successBatchAdded: 'تم إضافة المخزون بنجاح!',
+    successPaymentSettled: 'تم تسوية الدفع بنجاح!',
+    errorServer: 'خطأ في الخادم. حاول مرة أخرى.',
+    errorFetchData: 'فشل تحميل البيانات',
+    remaining: 'المتبقي',
+    loading: 'جاري التحميل...',
+  },
 };
 
 // CORRECT - works in browser
@@ -136,20 +139,20 @@ const App = () => {
   const [loading, setLoading] = useState(true);
   const [showTypeModal, setShowTypeModal] = useState(false);
   const [showBatchModal, setShowBatchModal] = useState(false);
-  const [newTypeName, setNewTypeName] = useState("");
+  const [newTypeName, setNewTypeName] = useState('');
   const [expandedRows, setExpandedRows] = useState({});
   const [showSettleModal, setShowSettleModal] = useState(false);
   const [settleData, setSettleData] = useState({ batchId: null, remaining: 0, amount: 0, mode: 'full' });
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [toast, setToast] = useState(null);
   const [formErrors, setFormErrors] = useState({});
-  
+
   const [newBatch, setNewBatch] = useState({
-    coffee_type: "",
-    weight_kg: "",
-    price_per_kg: "",
-    total_cost: "",
-    paid_amount: "",
+    coffee_type: '',
+    weight_kg: '',
+    price_per_kg: '',
+    total_cost: '',
+    paid_amount: '',
   });
 
   useEffect(() => {
@@ -159,18 +162,14 @@ const App = () => {
 
   const t = translations[lang];
 
-  useEffect(() => { fetchData(); }, []);
+  useEffect(() => {
+    fetchData();
+  }, []);
 
   // Memoized calculations
-  const totalDebt = useMemo(() => 
-    types.reduce((sum, t) => sum + (parseFloat(t.total_debt) || 0), 0),
-    [types]
-  );
+  const totalDebt = useMemo(() => types.reduce((sum, t) => sum + (parseFloat(t.total_debt) || 0), 0), [types]);
 
-  const totalValue = useMemo(() => 
-    types.reduce((sum, t) => sum + (parseFloat(t.total_value) || 0), 0),
-    [types]
-  );
+  const totalValue = useMemo(() => types.reduce((sum, t) => sum + (parseFloat(t.total_value) || 0), 0), [types]);
 
   const showToast = (message, type = 'success') => {
     setToast({ message, type });
@@ -184,7 +183,7 @@ const App = () => {
       setTypes(res.data);
     } catch (err) {
       showToast(t.errorFetchData, 'error');
-      console.error("Fetch error:", err);
+      console.error('Fetch error:', err);
     } finally {
       setLoading(false);
     }
@@ -192,37 +191,37 @@ const App = () => {
 
   const validateTypeName = (name) => {
     if (!name || name.trim().length === 0) {
-      return "Name is required";
+      return 'Name is required';
     }
     if (name.length > 100) {
-      return "Name too long (max 100 characters)";
+      return 'Name too long (max 100 characters)';
     }
     return null;
   };
 
   const validateBatch = () => {
     const errors = {};
-    
+
     if (!newBatch.coffee_type) {
       errors.coffee_type = t.errorSelectType;
     }
-    
+
     const weight = parseFloat(newBatch.weight_kg);
     if (!weight || weight <= 0) {
       errors.weight_kg = t.errorPositiveWeight;
     }
-    
+
     const price = parseFloat(newBatch.price_per_kg);
     if (price < 0) {
       errors.price_per_kg = t.errorPositivePrice;
     }
-    
+
     const paid = parseFloat(newBatch.paid_amount) || 0;
     const total = parseFloat(newBatch.total_cost) || 0;
     if (paid > total) {
       errors.paid_amount = t.errorPaymentExceeds;
     }
-    
+
     return errors;
   };
 
@@ -232,19 +231,19 @@ const App = () => {
       setFormErrors({ name: error });
       return;
     }
-    
+
     setFormErrors({});
-    
+
     try {
-      await axios.post(`${API_BASE}/products/green-coffee/`, { 
-        name: newTypeName.trim() 
+      await axios.post(`${API_BASE}/products/green-coffee/`, {
+        name: newTypeName.trim(),
       });
       await fetchData();
       setShowTypeModal(false);
-      setNewTypeName("");
+      setNewTypeName('');
       showToast(t.successTypeAdded, 'success');
     } catch (err) {
-      console.error("Error details:", err.response?.data);
+      console.error('Error details:', err.response?.data);
       showToast(t.errorServer, 'error');
     }
   };
@@ -255,9 +254,9 @@ const App = () => {
       setFormErrors(errors);
       return;
     }
-    
+
     setFormErrors({});
-    
+
     try {
       await axios.post(`${API_BASE}/products/batches/`, {
         coffee_type: newBatch.coffee_type,
@@ -265,59 +264,59 @@ const App = () => {
         weight_kg: parseFloat(newBatch.weight_kg),
         price_per_kg: parseFloat(newBatch.price_per_kg),
         total_cost: parseFloat(newBatch.total_cost),
-        paid_amount: parseFloat(newBatch.paid_amount) || 0
+        paid_amount: parseFloat(newBatch.paid_amount) || 0,
       });
-      
+
       await fetchData();
       setShowBatchModal(false);
-      setNewBatch({ 
-        coffee_type: "", 
-        weight_kg: "", 
-        price_per_kg: "", 
-        total_cost: "", 
-        paid_amount: "" 
+      setNewBatch({
+        coffee_type: '',
+        weight_kg: '',
+        price_per_kg: '',
+        total_cost: '',
+        paid_amount: '',
       });
       showToast(t.successBatchAdded, 'success');
     } catch (err) {
-      console.error("Error:", err);
+      console.error('Error:', err);
       showToast(t.errorServer, 'error');
     }
   };
 
   const openSettleModal = (batchId, remaining) => {
-    setSettleData({ 
-      batchId, 
-      remaining: parseFloat(remaining), 
-      amount: parseFloat(remaining), 
-      mode: 'full' 
+    setSettleData({
+      batchId,
+      remaining: parseFloat(remaining),
+      amount: parseFloat(remaining),
+      mode: 'full',
     });
     setShowSettleModal(true);
   };
 
-const submitSettlePayment = async () => {
+  const submitSettlePayment = async () => {
     // Safety check
     if (parseFloat(settleData.amount) > settleData.remaining) {
-        showToast(lang === 'ar' ? "المبلغ أكبر من المديونية!" : "Amount exceeds debt!", 'error');
-        return;
+      showToast(lang === 'ar' ? 'المبلغ أكبر من المديونية!' : 'Amount exceeds debt!', 'error');
+      return;
     }
 
     try {
-        await axios.post(`${API_BASE}/products/settle-payment/`, {
-            batch_id: settleData.batchId,
-            amount: parseFloat(settleData.amount)
-        });
-        await fetchData();
-        setShowSettleModal(false);
-        showToast(t.successPaymentSettled, 'success');
+      await axios.post(`${API_BASE}/products/settle-payment/`, {
+        batch_id: settleData.batchId,
+        amount: parseFloat(settleData.amount),
+      });
+      await fetchData();
+      setShowSettleModal(false);
+      showToast(t.successPaymentSettled, 'success');
     } catch (err) {
-        showToast(err.response?.data?.error || t.errorServer, 'error');
+      showToast(err.response?.data?.error || t.errorServer, 'error');
     }
-};
+  };
 
   const updatePrice = (field, value) => {
     const val = value === '' ? '' : parseFloat(value) || 0;
     let updated = { ...newBatch, [field]: value };
-    
+
     if (field === 'price_per_kg' || field === 'weight_kg') {
       const weight = parseFloat(updated.weight_kg) || 0;
       const price = parseFloat(updated.price_per_kg) || 0;
@@ -328,18 +327,13 @@ const submitSettlePayment = async () => {
         updated.price_per_kg = (val / weight).toFixed(2);
       }
     }
-    
+
     setNewBatch(updated);
   };
 
   return (
-  <div className={`min-h-screen bg-[#F3F4F6] ${lang === 'ar' ? 'font-arabic' : ''}`} dir={lang === 'ar' ? 'rtl' : 'ltr'}>
-      
-
-
+    <div className={`min-h-screen bg-[#F3F4F6] ${lang === 'ar' ? 'font-arabic' : ''}`} dir={lang === 'ar' ? 'rtl' : 'ltr'}>
       <div className="max-w-7xl mx-auto space-y-6 p-4 md:p-8">
-
-
         {/* Header Card */}
         <div className="bg-white p-6 rounded-2xl shadow-lg flex justify-between items-center border border-gray-200 hover:shadow-xl transition-shadow duration-300">
           <h2 className="font-bold text-3xl text-[#3E2723] flex items-center gap-3">
@@ -347,14 +341,14 @@ const submitSettlePayment = async () => {
             {t.title}
           </h2>
           <div className="flex gap-3">
-            <button 
-              onClick={() => setShowTypeModal(true)} 
+            <button
+              onClick={() => setShowTypeModal(true)}
               className="bg-[#3E2723] text-white px-5 py-3 rounded-xl font-bold hover:bg-black hover:scale-105 transition-all duration-300 shadow-md hover:shadow-lg"
             >
               {t.addType}
             </button>
-            <button 
-              onClick={() => setShowBatchModal(true)} 
+            <button
+              onClick={() => setShowBatchModal(true)}
               className="bg-[#556B2F] text-white px-5 py-3 rounded-xl font-bold hover:bg-[#3e4f21] hover:scale-105 transition-all duration-300 shadow-md hover:shadow-lg"
             >
               {t.addInventory}
@@ -395,135 +389,160 @@ const submitSettlePayment = async () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-200 text-center">
-                  {types.map(type => (
+                  {types.map((type) => (
                     <React.Fragment key={type.id}>
                       <tr className="hover:bg-gray-50 transition-colors duration-200">
                         <td className="px-6 py-5 font-bold text-[#3E2723]">{type.name}</td>
                         <td className="px-6 py-5 font-black text-xl text-gray-700">{type.total_weight || 0} kg</td>
                         <td className="px-6 py-5 font-bold text-[#556B2F]">{type.total_value || 0} EGP</td>
                         <td className="px-6 py-5">
-                          <button 
-                            onClick={() => setExpandedRows({...expandedRows, [type.id]: !expandedRows[type.id]})} 
+                          <button
+                            onClick={() => setExpandedRows({ ...expandedRows, [type.id]: !expandedRows[type.id] })}
                             className="bg-[#F3F4F6] px-4 py-2 rounded-lg font-bold border hover:bg-[#3E2723] hover:text-white transition-all duration-300 hover:scale-105"
                           >
                             {expandedRows[type.id] ? t.close : t.details}
                           </button>
                         </td>
                       </tr>
-                      
-{expandedRows[type.id] && (
-  <tr className="bg-gray-100/50">
-    <td colSpan="4" className="p-6">
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 animate-fade-in">
-        
-        {/* SECTION 1: المسحوبات (GLOBAL CONSUMPTION LOG) */}
-        <div className="space-y-4">
-          <h4 className="font-black text-red-700 flex items-center gap-2 border-b-2 border-red-200 pb-2">
-            <i className="fa-solid fa-right-from-bracket"></i>
-            {lang === 'ar' ? 'سجل المسحوبات' : 'Outgoing / Consumption Log'}
-          </h4>
-          <div className="bg-white rounded-2xl shadow-sm border overflow-hidden">
-            <table className="w-full text-sm text-center">
-              <thead className="bg-gray-50 text-gray-500">
-                <tr>
-                  <th className="p-3">{lang === 'ar' ? 'التاريخ' : 'Date'}</th>
-                  <th className="p-3">{lang === 'ar' ? 'الوجهة' : 'Destination'}</th>
-                  <th className="p-3">{lang === 'ar' ? 'الكمية' : 'Qty'}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {/* We extract all usages from all batches to show a master list of Mas-houbat */}
-                {type.batches.flatMap(b => b.usage_history).length > 0 ? (
-                  type.batches.flatMap(b => b.usage_history)
-                    .sort((a, b) => new Date(b.date) - new Date(a.date))
-                    .map((usage, i) => (
-                      <tr key={i} className="hover:bg-red-50/30 transition-colors">
-                        <td className="p-3 text-gray-500">{usage.date}</td>
-                        <td className="p-3 font-bold">{usage.name}</td>
-                        <td className="p-3 font-black text-red-600">-{parseFloat(usage.weight).toFixed(2)} kg</td>
-                      </tr>
-                    ))
-                ) : (
-                  <tr><td colSpan="3" className="p-10 text-gray-400 italic">{lang === 'ar' ? 'لا توجد مسحوبات' : 'No outgoing records'}</td></tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
 
-        {/* SECTION 2: الوارد (INCOMING BATCHES WITH NESTED FIFO DETAILS) */}
-        <div className="space-y-4">
-          <h4 className="font-black text-[#556B2F] flex items-center gap-2 border-b-2 border-green-200 pb-2">
-            <i className="fa-solid fa-truck-ramp-box"></i>
-            {lang === 'ar' ? 'سجل الوارد (الشحنات)' : 'Incoming Inventory (Batches)'}
-          </h4>
-          
-          <div className="space-y-4 max-h-[600px] overflow-y-auto pr-2">
-            {type.batches.map((batch, index) => {
-              const remainingDebt = parseFloat(batch.total_cost) - parseFloat(batch.paid_amount);
-              const totalUsedFromThisBatch = (batch.usage_history || []).reduce((sum, u) => sum + parseFloat(u.weight), 0);
-              const originalWeight = parseFloat(batch.weight_kg) + totalUsedFromThisBatch;
+                      {expandedRows[type.id] && (
+                        <tr className="bg-gray-100/50">
+                          <td colSpan="4" className="p-6">
+                            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 animate-fade-in">
+                              {/* SECTION 1: المسحوبات (GLOBAL CONSUMPTION LOG) */}
+                              <div className="space-y-4">
+                                <h4 className="font-black text-red-700 flex items-center gap-2 border-b-2 border-red-200 pb-2">
+                                  <i className="fa-solid fa-right-from-bracket"></i>
+                                  {lang === 'ar' ? 'سجل المسحوبات' : 'Outgoing / Consumption Log'}
+                                </h4>
+                                <div className="bg-white rounded-2xl shadow-sm border overflow-hidden">
+                                  <table className="w-full text-sm text-center">
+                                    <thead className="bg-gray-50 text-gray-500">
+                                      <tr>
+                                        <th className="p-3">{lang === 'ar' ? 'التاريخ' : 'Date'}</th>
+                                        <th className="p-3">{lang === 'ar' ? 'الوجهة' : 'Destination'}</th>
+                                        <th className="p-3">{lang === 'ar' ? 'الكمية' : 'Qty'}</th>
+                                      </tr>
+                                    </thead>
+                                    <tbody className="divide-y">
+                                      {type.batches.flatMap((b) => b.usage_history).length > 0 ? (
+                                        type.batches
+                                          .flatMap((b) => b.usage_history)
+                                          .sort((a, b) => new Date(b.date) - new Date(a.date))
+                                          .map((usage, i) => (
+                                            <tr key={i} className="hover:bg-red-50/30 transition-colors">
+                                              <td className="p-3 text-gray-500">{usage.date}</td>
+                                              <td className="p-3 font-bold">{usage.name}</td>
+                                              <td className="p-3 font-black text-red-600">-{parseFloat(usage.weight).toFixed(2)} kg</td>
+                                            </tr>
+                                          ))
+                                      ) : (
+                                        <tr>
+                                          <td colSpan="3" className="p-10 text-gray-400 italic">
+                                            {lang === 'ar' ? 'لا توجد مسحوبات' : 'No outgoing records'}
+                                          </td>
+                                        </tr>
+                                      )}
+                                    </tbody>
+                                  </table>
+                                </div>
+                              </div>
 
-              return (
-                <div key={index} className="bg-white rounded-2xl border-2 border-gray-100 shadow-sm overflow-hidden">
-                  {/* BATCH HEADER */}
-                  <div className="bg-gray-50 p-4 border-b flex justify-between items-center">
-                    <div>
-                      <p className="text-[10px] font-black text-gray-400 uppercase leading-none">{lang === 'ar' ? 'تاريخ الوارد' : 'Purchase Date'}</p>
-                      <p className="font-bold text-[#3E2723]">{batch.date}</p>
-                    </div>
-                    <div className="text-center">
-                      <p className="text-[10px] font-black text-gray-400 uppercase leading-none">{lang === 'ar' ? 'سعر الشراء' : 'Buy Price'}</p>
-                      <p className="font-bold">{batch.price_per_kg} EGP</p>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-[10px] font-black text-gray-400 uppercase leading-none">{lang === 'ar' ? 'المتبقي في هذه الشحنة' : 'Remaining in this Batch'}</p>
-                      <p className="font-black text-lg text-[#556B2F]">{parseFloat(batch.weight_kg).toFixed(2)} / {originalWeight.toFixed(2)} kg</p>
-                    </div>
-                  </div>
+                              {/* SECTION 2: الوارد (INCOMING BATCHES WITH NESTED DETAILS) */}
+                              <div className="space-y-4">
+                                <h4 className="font-black text-[#556B2F] flex items-center gap-2 border-b-2 border-green-200 pb-2">
+                                  <i className="fa-solid fa-truck-ramp-box"></i>
+                                  {lang === 'ar' ? 'سجل الوارد (الشحنات)' : 'Incoming Inventory (Batches)'}
+                                </h4>
 
-                  {/* NESTED DETAILS: WHERE THIS SPECIFIC BATCH WENT */}
-                  <div className="p-4 bg-white">
-                    <p className="text-[10px] font-black text-blue-500 uppercase mb-2">
-                      {lang === 'ar' ? 'تفاصيل استهلاك هذه الشحنة (FIFO):' : 'Consumption breakdown for this batch:'}
-                    </p>
-                    <div className="space-y-2">
-                      {(batch.usage_history || []).map((u, i) => (
-                        <div key={i} className="flex justify-between items-center text-xs bg-blue-50/50 p-2 rounded-lg border-r-4 border-blue-400">
-                          <span className="text-gray-600 italic">{u.date} - {u.name}</span>
-                          <span className="font-black text-blue-700">-{parseFloat(u.weight).toFixed(2)} kg</span>
-                        </div>
-                      ))}
-                      {(!batch.usage_history || batch.usage_history.length === 0) && (
-                        <p className="text-[10px] text-gray-400 italic">{lang === 'ar' ? 'لم يتم الاستهلاك بعد' : 'Not yet consumed'}</p>
+                                <div className="space-y-4 max-h-[600px] overflow-y-auto pr-2">
+                                  {type.batches.map((batch, index) => {
+                                    const remainingDebt = parseFloat(batch.total_cost) - parseFloat(batch.paid_amount);
+                                    const totalUsedFromThisBatch = (batch.usage_history || []).reduce(
+                                      (sum, u) => sum + parseFloat(u.weight),
+                                      0
+                                    );
+                                    const originalWeight = parseFloat(batch.weight_kg) + totalUsedFromThisBatch;
+
+                                    return (
+                                      <div key={index} className="bg-white rounded-2xl border-2 border-gray-100 shadow-sm overflow-hidden">
+                                        {/* BATCH HEADER */}
+                                        <div className="bg-gray-50 p-4 border-b flex justify-between items-center">
+                                          <div>
+                                            <p className="text-[10px] font-black text-gray-400 uppercase leading-none">
+                                              {lang === 'ar' ? 'تاريخ الوارد' : 'Purchase Date'}
+                                            </p>
+                                            <p className="font-bold text-[#3E2723]">{batch.date}</p>
+                                          </div>
+                                          <div className="text-center">
+                                            <p className="text-[10px] font-black text-gray-400 uppercase leading-none">
+                                              {lang === 'ar' ? 'سعر الشراء' : 'Buy Price'}
+                                            </p>
+                                            <p className="font-bold">{batch.price_per_kg} EGP</p>
+                                          </div>
+                                          <div className="text-right">
+                                            <p className="text-[10px] font-black text-gray-400 uppercase leading-none">
+                                              {lang === 'ar' ? 'المتبقي في هذه الشحنة' : 'Remaining in this Batch'}
+                                            </p>
+                                            <p className="font-black text-lg text-[#556B2F]">
+                                              {parseFloat(batch.weight_kg).toFixed(2)} / {originalWeight.toFixed(2)} kg
+                                            </p>
+                                          </div>
+                                        </div>
+
+                                        {/* NESTED DETAILS: WHERE THIS SPECIFIC BATCH WENT */}
+                                        <div className="p-4 bg-white">
+                                          <p className="text-[10px] font-black text-blue-500 uppercase mb-2">
+                                            {lang === 'ar' ? 'تفاصيل استهلاك هذه الشحنة:' : 'Consumption breakdown for this batch:'}
+                                          </p>
+                                          <div className="space-y-2">
+                                            {(batch.usage_history || []).map((u, i) => (
+                                              <div
+                                                key={i}
+                                                className="flex justify-between items-center text-xs bg-blue-50/50 p-2 rounded-lg border-r-4 border-blue-400"
+                                              >
+                                                <span className="text-gray-600 italic">
+                                                  {u.date} - {u.name}
+                                                </span>
+                                                <span className="font-black text-blue-700">-{parseFloat(u.weight).toFixed(2)} kg</span>
+                                              </div>
+                                            ))}
+                                            {(!batch.usage_history || batch.usage_history.length === 0) && (
+                                              <p className="text-[10px] text-gray-400 italic">
+                                                {lang === 'ar' ? 'لم يتم الاستهلاك بعد' : 'Not yet consumed'}
+                                              </p>
+                                            )}
+                                          </div>
+
+                                          {/* DEBT FOR THIS BATCH */}
+                                          <div className="mt-4 pt-4 border-t flex justify-between items-center">
+                                            <div className="flex flex-col">
+                                              <span className="text-[10px] font-bold text-gray-400 uppercase">
+                                                {lang === 'ar' ? 'مديونية الشحنة' : 'Batch Debt'}
+                                              </span>
+                                              <span className={`font-black ${remainingDebt > 0 ? 'text-red-600' : 'text-green-600'}`}>
+                                                {remainingDebt.toFixed(2)} EGP
+                                              </span>
+                                            </div>
+                                            {remainingDebt > 0 && (
+                                              <button
+                                                onClick={() => openSettleModal(batch.id, remainingDebt)}
+                                                className="bg-red-600 text-white text-[10px] px-4 py-1.5 rounded-full font-black hover:bg-black transition-all"
+                                              >
+                                                {t.settle}
+                                              </button>
+                                            )}
+                                          </div>
+                                        </div>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            </div>
+                          </td>
+                        </tr>
                       )}
-                    </div>
-
-                    {/* DEBT FOR THIS BATCH */}
-                    <div className="mt-4 pt-4 border-t flex justify-between items-center">
-                       <div className="flex flex-col">
-                          <span className="text-[10px] font-bold text-gray-400 uppercase">{lang === 'ar' ? 'مديونية الشحنة' : 'Batch Debt'}</span>
-                          <span className={`font-black ${remainingDebt > 0 ? 'text-red-600' : 'text-green-600'}`}>{remainingDebt.toFixed(2)} EGP</span>
-                       </div>
-                       {remainingDebt > 0 && (
-                         <button 
-                            onClick={() => openSettleModal(batch.id, remainingDebt)}
-                            className="bg-red-600 text-white text-[10px] px-4 py-1.5 rounded-full font-black hover:bg-black transition-all"
-                         >
-                           {t.settle}
-                         </button>
-                       )}
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-    </td>
-  </tr>
-)}
                     </React.Fragment>
                   ))}
                 </tbody>
@@ -533,51 +552,48 @@ const submitSettlePayment = async () => {
         </div>
       </div>
 
-
       {/* MODAL 1: ADD TYPE */}
       {showTypeModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-fade-in">
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden animate-scale-in">
             <div className="bg-[#3E2723] p-5 text-white flex justify-between items-center">
               <h3 className="font-bold text-xl">{t.addType}</h3>
-              <button 
+              <button
                 onClick={() => {
                   setShowTypeModal(false);
                   setFormErrors({});
-                  setNewTypeName("");
-                }} 
+                  setNewTypeName('');
+                }}
                 className="text-2xl hover:scale-110 transition-transform"
               >
                 &times;
               </button>
             </div>
             <div className="p-8">
-              <input 
-                type="text" 
-                value={newTypeName} 
-                onChange={(e) => setNewTypeName(e.target.value)} 
+              <input
+                type="text"
+                value={newTypeName}
+                onChange={(e) => setNewTypeName(e.target.value)}
                 className={`w-full border-2 p-4 rounded-xl mb-2 outline-none focus:border-[#556B2F] transition-all ${
                   formErrors.name ? 'border-red-500' : ''
                 }`}
                 placeholder={t.typeNamePlaceholder}
                 maxLength={100}
               />
-              {formErrors.name && (
-                <p className="text-red-500 text-sm mb-4">{formErrors.name}</p>
-              )}
+              {formErrors.name && <p className="text-red-500 text-sm mb-4">{formErrors.name}</p>}
               <div className="flex gap-3">
-                <button 
+                <button
                   onClick={() => {
                     setShowTypeModal(false);
                     setFormErrors({});
-                    setNewTypeName("");
+                    setNewTypeName('');
                   }}
                   className="flex-1 bg-gray-200 text-gray-700 py-4 rounded-xl font-bold hover:bg-gray-300 transition-all"
                 >
                   {t.cancel}
                 </button>
-                <button 
-                  onClick={handleSaveType} 
+                <button
+                  onClick={handleSaveType}
                   className="flex-1 bg-[#3E2723] text-white py-4 rounded-xl font-bold hover:bg-black transition-all hover:scale-105"
                 >
                   {t.save}
@@ -594,12 +610,12 @@ const submitSettlePayment = async () => {
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden animate-scale-in">
             <div className="bg-[#556B2F] p-5 text-white flex justify-between items-center">
               <h3 className="font-bold text-xl">{t.addInventory}</h3>
-              <button 
+              <button
                 onClick={() => {
                   setShowBatchModal(false);
                   setFormErrors({});
-                  setNewBatch({ coffee_type: "", weight_kg: "", price_per_kg: "", total_cost: "", paid_amount: "" });
-                }} 
+                  setNewBatch({ coffee_type: '', weight_kg: '', price_per_kg: '', total_cost: '', paid_amount: '' });
+                }}
                 className="text-2xl hover:scale-110 transition-transform"
               >
                 &times;
@@ -607,99 +623,93 @@ const submitSettlePayment = async () => {
             </div>
             <div className="p-8 space-y-4 text-sm">
               <div>
-                <select 
+                <select
                   className={`w-full border-2 p-3 rounded-xl ${formErrors.coffee_type ? 'border-red-500' : ''}`}
                   value={newBatch.coffee_type}
-                  onChange={(e) => setNewBatch({...newBatch, coffee_type: e.target.value})}
+                  onChange={(e) => setNewBatch({ ...newBatch, coffee_type: e.target.value })}
                 >
                   <option value="">-- {t.selectType} --</option>
-                  {types.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+                  {types.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name}
+                    </option>
+                  ))}
                 </select>
-                {formErrors.coffee_type && (
-                  <p className="text-red-500 text-xs mt-1">{formErrors.coffee_type}</p>
-                )}
+                {formErrors.coffee_type && <p className="text-red-500 text-xs mt-1">{formErrors.coffee_type}</p>}
               </div>
-              
+
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <input 
-                    type="number" 
+                  <input
+                    type="number"
                     value={newBatch.weight_kg}
                     placeholder={t.weightKg}
                     className={`w-full border-2 p-3 rounded-xl ${formErrors.weight_kg ? 'border-red-500' : ''}`}
-                    onChange={(e) => updatePrice('weight_kg', e.target.value)} 
+                    onChange={(e) => updatePrice('weight_kg', e.target.value)}
                   />
-                  {formErrors.weight_kg && (
-                    <p className="text-red-500 text-xs mt-1">{formErrors.weight_kg}</p>
-                  )}
+                  {formErrors.weight_kg && <p className="text-red-500 text-xs mt-1">{formErrors.weight_kg}</p>}
                 </div>
                 <div>
-                  <input 
-                    type="number" 
-                    value={newBatch.price_per_kg} 
+                  <input
+                    type="number"
+                    value={newBatch.price_per_kg}
                     placeholder={t.pricePer}
                     className={`w-full border-2 p-3 rounded-xl ${formErrors.price_per_kg ? 'border-red-500' : ''}`}
-                    onChange={(e) => updatePrice('price_per_kg', e.target.value)} 
+                    onChange={(e) => updatePrice('price_per_kg', e.target.value)}
                   />
-                  {formErrors.price_per_kg && (
-                    <p className="text-red-500 text-xs mt-1">{formErrors.price_per_kg}</p>
-                  )}
+                  {formErrors.price_per_kg && <p className="text-red-500 text-xs mt-1">{formErrors.price_per_kg}</p>}
                 </div>
               </div>
-              
-              <input 
-                type="number" 
-                value={newBatch.total_cost} 
+
+              <input
+                type="number"
+                value={newBatch.total_cost}
                 placeholder={t.totalCost}
-                className="w-full border-2 p-3 rounded-xl font-bold bg-gray-50" 
-                onChange={(e) => updatePrice('total_cost', e.target.value)} 
+                className="w-full border-2 p-3 rounded-xl font-bold bg-gray-50"
+                onChange={(e) => updatePrice('total_cost', e.target.value)}
               />
-              
+
               <div className="bg-red-50 p-4 rounded-xl border border-red-100">
-                <label className="block text-xs font-bold text-red-800 uppercase mb-2">
-                  {t.paymentStatus}
-                </label>
+                <label className="block text-xs font-bold text-red-800 uppercase mb-2">{t.paymentStatus}</label>
                 <div className="flex gap-2 mb-3">
-                  <button 
-                    onClick={() => setNewBatch({...newBatch, paid_amount: newBatch.total_cost})} 
+                  <button
+                    onClick={() => setNewBatch({ ...newBatch, paid_amount: newBatch.total_cost })}
                     className="bg-green-600 text-white text-xs px-3 py-2 rounded-lg font-bold hover:bg-green-700 transition-all hover:scale-105"
                   >
                     {t.fullPayment}
                   </button>
-                  <button 
-                    onClick={() => setNewBatch({...newBatch, paid_amount: "0"})} 
+                  <button
+                    onClick={() => setNewBatch({ ...newBatch, paid_amount: '0' })}
                     className="bg-red-600 text-white text-xs px-3 py-2 rounded-lg font-bold hover:bg-red-700 transition-all hover:scale-105"
                   >
                     {t.fullCredit}
                   </button>
                 </div>
                 <div>
-                  <input 
-                    type="number" 
+                  <input
+                    type="number"
                     value={newBatch.paid_amount}
-                    onChange={(e) => setNewBatch({...newBatch, paid_amount: e.target.value})}
+                    onChange={(e) => setNewBatch({ ...newBatch, paid_amount: e.target.value })}
                     className={`w-full border-2 p-2 rounded-lg text-sm ${formErrors.paid_amount ? 'border-red-500' : ''}`}
                     placeholder={t.orEnter}
                   />
-                  {formErrors.paid_amount && (
-                    <p className="text-red-500 text-xs mt-1">{formErrors.paid_amount}</p>
-                  )}
+                  {formErrors.paid_amount && <p className="text-red-500 text-xs mt-1">{formErrors.paid_amount}</p>}
                 </div>
               </div>
-              
+
               <div className="flex gap-3 pt-2">
-                <button 
+                <button
                   onClick={() => {
                     setShowBatchModal(false);
                     setFormErrors({});
-                    setNewBatch({ coffee_type: "", weight_kg: "", price_per_kg: "", total_cost: "", paid_amount: "" });
+                    setNewBatch({ coffee_type: '', weight_kg: '', price_per_kg: '', total_cost: '', paid_amount: '' });
                   }}
                   className="flex-1 bg-gray-200 text-gray-700 py-4 rounded-xl font-bold hover:bg-gray-300 transition-all"
                 >
                   {t.cancel}
                 </button>
-                <button 
-                  onClick={handleSaveBatch} 
+                <button
+                  onClick={handleSaveBatch}
                   className="flex-1 bg-[#556B2F] text-white py-4 rounded-xl font-bold text-lg hover:bg-black transition-all hover:scale-105"
                 >
                   {t.save}
@@ -716,33 +726,30 @@ const submitSettlePayment = async () => {
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden animate-scale-in">
             <div className="bg-[#3E2723] p-5 text-white flex justify-between items-center">
               <h3 className="font-bold text-xl">{t.settleDebt}</h3>
-              <button 
-                onClick={() => setShowSettleModal(false)} 
-                className="text-2xl hover:scale-110 transition-transform"
-              >
+              <button onClick={() => setShowSettleModal(false)} className="text-2xl hover:scale-110 transition-transform">
                 &times;
               </button>
             </div>
             <div className="p-8 space-y-6">
               <div className="flex gap-2">
-                <button 
-                  onClick={() => setSettleData({...settleData, mode: 'full', amount: settleData.remaining})} 
+                <button
+                  onClick={() => setSettleData({ ...settleData, mode: 'full', amount: settleData.remaining })}
                   className={`flex-1 p-3 rounded-lg border-2 font-bold transition-all hover:scale-105 ${
                     settleData.mode === 'full' ? 'border-[#556B2F] bg-green-50 shadow-md' : 'border-gray-200'
                   }`}
                 >
                   {t.full}
                 </button>
-                <button 
-                  onClick={() => setSettleData({...settleData, mode: 'none', amount: 0})} 
+                <button
+                  onClick={() => setSettleData({ ...settleData, mode: 'none', amount: 0 })}
                   className={`flex-1 p-3 rounded-lg border-2 font-bold transition-all hover:scale-105 ${
                     settleData.mode === 'none' ? 'border-red-600 bg-red-50 shadow-md' : 'border-gray-200'
                   }`}
                 >
                   {t.credit}
                 </button>
-                <button 
-                  onClick={() => setSettleData({...settleData, mode: 'partial', amount: ''})} 
+                <button
+                  onClick={() => setSettleData({ ...settleData, mode: 'partial', amount: '' })}
                   className={`flex-1 p-3 rounded-lg border-2 font-bold transition-all hover:scale-105 ${
                     settleData.mode === 'partial' ? 'border-blue-600 bg-blue-50 shadow-md' : 'border-gray-200'
                   }`}
@@ -752,11 +759,11 @@ const submitSettlePayment = async () => {
               </div>
 
               {settleData.mode === 'partial' && (
-                <input 
-                  type="number" 
-                  className="w-full border-2 p-4 rounded-xl outline-none focus:border-[#556B2F] text-center font-bold" 
+                <input
+                  type="number"
+                  className="w-full border-2 p-4 rounded-xl outline-none focus:border-[#556B2F] text-center font-bold"
                   placeholder={t.enterAmount}
-                  onChange={(e) => setSettleData({...settleData, amount: e.target.value})}
+                  onChange={(e) => setSettleData({ ...settleData, amount: e.target.value })}
                 />
               )}
 
@@ -765,8 +772,8 @@ const submitSettlePayment = async () => {
                 <p className="text-[#556B2F] text-3xl">{settleData.amount} EGP</p>
               </div>
 
-              <button 
-                onClick={submitSettlePayment} 
+              <button
+                onClick={submitSettlePayment}
                 className="w-full bg-[#3E2723] text-white py-4 rounded-xl font-bold text-lg hover:bg-black transition-all hover:scale-105 shadow-lg"
               >
                 {t.confirmPayment}
@@ -778,16 +785,30 @@ const submitSettlePayment = async () => {
 
       <style>{`
         @keyframes fade-in {
-          from { opacity: 0; }
-          to { opacity: 1; }
+          from {
+            opacity: 0;
+          }
+          to {
+            opacity: 1;
+          }
         }
         @keyframes scale-in {
-          from { transform: scale(0.9); opacity: 0; }
-          to { transform: scale(1); opacity: 1; }
+          from {
+            transform: scale(0.9);
+            opacity: 0;
+          }
+          to {
+            transform: scale(1);
+            opacity: 1;
+          }
         }
         @keyframes slide-in {
-          from { transform: translateX(100%); }
-          to { transform: translateX(0); }
+          from {
+            transform: translateX(100%);
+          }
+          to {
+            transform: translateX(0);
+          }
         }
         .animate-fade-in {
           animation: fade-in 0.2s ease-out;

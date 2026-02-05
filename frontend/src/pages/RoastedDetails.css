@@ -1,0 +1,506 @@
+/* RoastedDetails.css - Ultra Premium Edition */
+
+/* ========================================
+   LUXURY ANIMATIONS
+======================================== */
+
+/* Premium loading animations */
+@keyframes spin-slow {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes spin-reverse {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes pulse-slow {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.7;
+    transform: scale(1.05);
+  }
+}
+
+.animate-spin-slow {
+  animation: spin-slow 3s linear infinite;
+}
+
+.animate-spin-reverse {
+  animation: spin-reverse 2s linear infinite;
+}
+
+.animate-pulse-slow {
+  animation: pulse-slow 3s ease-in-out infinite;
+}
+
+/* Gradient text animation */
+@keyframes gradient-text {
+  0%, 100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+.animate-gradient-text {
+  background-size: 200% auto;
+  animation: gradient-text 3s ease-in-out infinite;
+}
+
+/* Bounce delays for loading dots */
+@keyframes bounce-dot {
+  0%, 80%, 100% {
+    transform: translateY(0);
+  }
+  40% {
+    transform: translateY(-12px);
+  }
+}
+
+.animate-bounce-delay-0 {
+  animation: bounce-dot 1.4s infinite ease-in-out;
+  animation-delay: 0s;
+}
+
+.animate-bounce-delay-1 {
+  animation: bounce-dot 1.4s infinite ease-in-out;
+  animation-delay: 0.16s;
+}
+
+.animate-bounce-delay-2 {
+  animation: bounce-dot 1.4s infinite ease-in-out;
+  animation-delay: 0.32s;
+}
+
+/* Floating particles */
+@keyframes float-particle-1 {
+  0%, 100% {
+    transform: translate(0, 0) scale(1);
+    opacity: 1;
+  }
+  25% {
+    transform: translate(10px, -15px) scale(1.2);
+    opacity: 0.8;
+  }
+  50% {
+    transform: translate(5px, -25px) scale(0.9);
+    opacity: 0.6;
+  }
+  75% {
+    transform: translate(-5px, -15px) scale(1.1);
+    opacity: 0.8;
+  }
+}
+
+@keyframes float-particle-2 {
+  0%, 100% {
+    transform: translate(0, 0) scale(1);
+    opacity: 1;
+  }
+  25% {
+    transform: translate(-15px, 10px) scale(0.8);
+    opacity: 0.7;
+  }
+  50% {
+    transform: translate(-25px, 5px) scale(1.1);
+    opacity: 0.5;
+  }
+  75% {
+    transform: translate(-10px, -5px) scale(0.9);
+    opacity: 0.8;
+  }
+}
+
+.animate-float-particle-1 {
+  animation: float-particle-1 4s ease-in-out infinite;
+}
+
+.animate-float-particle-2 {
+  animation: float-particle-2 5s ease-in-out infinite;
+}
+
+/* ========================================
+   CONTAINER ANIMATIONS
+======================================== */
+
+/* Main container fade-in */
+@keyframes details-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.details-container {
+  animation: details-fade-in 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Notification slide-in */
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(100px) scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+.animate-slide-in {
+  animation: slide-in 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* ========================================
+   PREMIUM CARD EFFECTS
+======================================== */
+
+/* Hero card gradient animation */
+@keyframes gradient-slow {
+  0%, 100% {
+    transform: translate(0, 0) scale(1);
+  }
+  50% {
+    transform: translate(-5%, -5%) scale(1.1);
+  }
+}
+
+.animate-gradient-slow {
+  animation: gradient-slow 15s ease-in-out infinite;
+}
+
+/* Premium card entrance */
+@keyframes premium-card-entrance {
+  from {
+    opacity: 0;
+    transform: translateY(40px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.premium-card {
+  animation: premium-card-entrance 0.8s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* Stat cards staggered entrance */
+@keyframes stat-card-entrance {
+  from {
+    opacity: 0;
+    transform: translateY(30px) rotateX(10deg);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) rotateX(0deg);
+  }
+}
+
+.stat-card {
+  animation: stat-card-entrance 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+}
+
+.stat-card:nth-child(1) { animation-delay: 0.1s; }
+.stat-card:nth-child(2) { animation-delay: 0.2s; }
+.stat-card:nth-child(3) { animation-delay: 0.3s; }
+.stat-card:nth-child(4) { animation-delay: 0.4s; }
+
+/* Stat card hover effect */
+.stat-card:hover {
+  transform: translateY(-8px) scale(1.03);
+}
+
+/* ========================================
+   TIMELINE ANIMATIONS
+======================================== */
+
+/* Timeline line draw animation */
+@keyframes timeline-draw {
+  from {
+    height: 0;
+  }
+  to {
+    height: 100%;
+  }
+}
+
+.timeline-line {
+  animation: timeline-draw 1.5s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Timeline item entrance */
+@keyframes timeline-item-entrance {
+  from {
+    opacity: 0;
+    transform: translateX(-50px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.timeline-item {
+  animation: timeline-item-entrance 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+}
+
+/* Timeline dot pulse */
+@keyframes timeline-dot-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.7);
+  }
+  50% {
+    box-shadow: 0 0 0 12px rgba(52, 211, 153, 0);
+  }
+}
+
+.timeline-dot {
+  animation: timeline-dot-pulse 2s ease-out infinite;
+}
+
+/* ========================================
+   SPLIT VIEW ANIMATIONS
+======================================== */
+
+/* Split item entrance */
+@keyframes split-item-entrance {
+  from {
+    opacity: 0;
+    transform: translateY(20px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.split-item {
+  animation: split-item-entrance 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+}
+
+/* ========================================
+   LUXURY HOVER EFFECTS
+======================================== */
+
+/* Smooth transitions for all interactive elements */
+.details-container button,
+.details-container .stat-card,
+.details-container .timeline-item > div,
+.details-container .split-item {
+  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Premium button active state */
+.details-container button:not(:disabled):active {
+  transform: scale(0.97);
+}
+
+/* Card hover lift */
+.details-container .bg-white:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 20px 60px -15px rgba(0, 0, 0, 0.15);
+}
+
+/* ========================================
+   GLASSMORPHISM EFFECTS
+======================================== */
+
+.backdrop-blur-xl {
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+}
+
+.backdrop-blur-md {
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.backdrop-blur-sm {
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+/* ========================================
+   FOCUS & ACCESSIBILITY
+======================================== */
+
+*:focus-visible {
+  outline: 3px solid #556B2F;
+  outline-offset: 3px;
+  border-radius: 8px;
+}
+
+/* ========================================
+   GRADIENT OVERLAYS
+======================================== */
+
+@keyframes gradient-shift {
+  0%, 100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+.animate-gradient-shift {
+  background-size: 200% 200%;
+  animation: gradient-shift 10s ease infinite;
+}
+
+/* ========================================
+   LUXURY SHADOWS
+======================================== */
+
+.shadow-luxury {
+  box-shadow: 
+    0 0 0 1px rgba(0, 0, 0, 0.03),
+    0 2px 4px rgba(0, 0, 0, 0.05),
+    0 12px 24px rgba(0, 0, 0, 0.05),
+    0 24px 48px rgba(0, 0, 0, 0.05);
+}
+
+.shadow-luxury-hover:hover {
+  box-shadow: 
+    0 0 0 1px rgba(0, 0, 0, 0.03),
+    0 4px 8px rgba(0, 0, 0, 0.08),
+    0 16px 32px rgba(0, 0, 0, 0.08),
+    0 32px 64px rgba(0, 0, 0, 0.08);
+}
+
+/* ========================================
+   SCROLLBAR STYLING
+======================================== */
+
+.details-container::-webkit-scrollbar {
+  width: 12px;
+}
+
+.details-container::-webkit-scrollbar-track {
+  background: #f1f1f1;
+  border-radius: 10px;
+}
+
+.details-container::-webkit-scrollbar-thumb {
+  background: linear-gradient(to bottom, #556B2F, #6B8E23);
+  border-radius: 10px;
+  border: 2px solid #f1f1f1;
+}
+
+.details-container::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(to bottom, #6B8E23, #556B2F);
+}
+
+/* ========================================
+   RESPONSIVE ADJUSTMENTS
+======================================== */
+
+@media (max-width: 768px) {
+  .details-container {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+
+  .stat-card {
+    padding: 1.25rem;
+  }
+
+  .timeline-item {
+    padding-left: 4rem;
+  }
+
+  .timeline-line {
+    left: 1.5rem;
+  }
+
+  .timeline-dot {
+    left: 1rem;
+  }
+}
+
+/* ========================================
+   PERFORMANCE OPTIMIZATIONS
+======================================== */
+
+.details-container * {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* GPU acceleration for animations */
+.stat-card,
+.timeline-item,
+.split-item,
+.premium-card {
+  will-change: transform, opacity;
+  transform: translateZ(0);
+  backface-visibility: hidden;
+}
+
+/* ========================================
+   PREMIUM COLOR OVERLAYS
+======================================== */
+
+.overlay-gold {
+  position: relative;
+}
+
+.overlay-gold::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, rgba(255, 215, 0, 0.1) 0%, transparent 50%);
+  pointer-events: none;
+  border-radius: inherit;
+}
+
+.overlay-diamond {
+  position: relative;
+}
+
+.overlay-diamond::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at top right, rgba(255, 255, 255, 0.3) 0%, transparent 60%);
+  pointer-events: none;
+  border-radius: inherit;
+}
+
+/* ========================================
+   PRINT STYLES
+======================================== */
+
+@media print {
+  .details-container {
+    background: white;
+  }
+
+  .timeline-line,
+  .timeline-dot {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  button,
+  .animate-pulse-slow,
+  .animate-gradient-slow {
+    animation: none !important;
+  }
+}
