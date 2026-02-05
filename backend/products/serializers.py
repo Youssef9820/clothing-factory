@@ -1,7 +1,8 @@
 from rest_framework import serializers
 from .models import (CoffeeType, Batch, Payment, Blend, BlendIngredient, BlendedInventory,
  ProductionLog, RoastingLog, RoastedInventory, ProductionBatchUsage,
- FlavorType, FlavorBatch, FlavorPayment, Customer, SalesOrder, SalesOrderBatchUsage, SalesPayment
+ FlavorType, FlavorBatch, FlavorPayment, Customer, SalesOrder, SalesOrderBatchUsage, SalesPayment,
+ RoastRecipeIngredient, RoastRecipe
 )
 
 class PaymentSerializer(serializers.ModelSerializer):
@@ -104,11 +105,18 @@ class RoastingLogSerializer(serializers.ModelSerializer):
 
 class RoastedInventorySerializer(serializers.ModelSerializer):
     blend_name = serializers.ReadOnlyField(source='blend.name')
-    history = RoastingLogSerializer(source='blend.roastinglog_set', many=True, read_only=True)
+    # We use a MethodField to get the history for THIS specific roast level only
+    history = serializers.SerializerMethodField()
 
     class Meta:
         model = RoastedInventory
-        fields = ['id', 'blend_name', 'total_weight', 'total_value', 'history']
+        fields = ['id', 'blend_name', 'roast_level', 'total_weight', 'total_value', 'history']
+
+    def get_history(self, obj):
+        # Only show roast logs that match this specific shelf (light/medium/etc)
+        logs = RoastingLog.objects.filter(blend=obj.blend, roast_level=obj.roast_level).order_by('-date')
+        return RoastingLogSerializer(logs, many=True).data
+
 class FlavorPaymentSerializer(serializers.ModelSerializer):
     class Meta:
         model = FlavorPayment
@@ -166,3 +174,21 @@ class CustomerSerializer(serializers.ModelSerializer):
     class Meta:
         model = Customer
         fields = ['id', 'name', 'phone', 'balance', 'orders']
+class RoastRecipeIngredientSerializer(serializers.ModelSerializer):
+    name = serializers.SerializerMethodField()
+    type = serializers.SerializerMethodField()
+
+    class Meta:
+        model = RoastRecipeIngredient
+        fields = ['id', 'name', 'type', 'standard_weight_kg', 'blended_item', 'flavor_type']
+
+    def get_name(self, obj):
+        return obj.blended_item.blend.name if obj.blended_item else obj.flavor_type.name
+    def get_type(self, obj):
+        return 'blended' if obj.blended_item else 'flavor'
+
+class RoastRecipeSerializer(serializers.ModelSerializer):
+    ingredients = RoastRecipeIngredientSerializer(many=True, read_only=True)
+    class Meta:
+        model = RoastRecipe
+        fields = ['id', 'name', 'ingredients']

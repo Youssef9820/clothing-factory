@@ -4,7 +4,8 @@ from .views import (
     create_recipe, BlendListView, produce_blend, 
     BlendedInventoryListView, roast_coffee, RoastedInventoryListView, inventory_costs_report, 
     update_physical_balance, FlavorTypeView, FlavorBatchCreateView, settle_flavor_payment,
-    settle_customer_payment, create_sale, customer_list, financial_dashboard,  dashboard_summary
+    settle_customer_payment, create_sale, customer_list, financial_dashboard,
+        dashboard_summary, create_roast_recipe, RoastRecipeListView, roasted_item_detail
 
 )
 
@@ -28,6 +29,10 @@ urlpatterns = [
     path('settle-customer-payment/', settle_customer_payment, name='settle-customer-payment'),
     path('reports/financial-dashboard/', financial_dashboard, name='financial-dashboard'),
     path('dashboard-summary/', dashboard_summary, name='dashboard-summary'),
+    path('roast-recipes/', RoastRecipeListView.as_view(), name='roast-recipes-list'),
+    path('create-roast-recipe/', create_roast_recipe, name='create-roast-recipe'),
+    path('roasted-inventory/<int:pk>/', roasted_item_detail, name='roasted-detail'),
+
 
 
 

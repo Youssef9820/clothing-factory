@@ -71,22 +71,37 @@ class ProductionLog(models.Model):
         return f"Produced {self.weight_produced}kg of {self.blend.name}"    
     
 class RoastedInventory(models.Model):
-    blend = models.OneToOneField(Blend, on_delete=models.CASCADE, related_name='roasted_stock')
+    ROAST_LEVELS = [
+        ('light', 'بن فاتح'),
+        ('medium', 'بن وسط'),
+        ('dark', 'بن غامق'),
+        ('specialty', 'Specialty Coffee'),
+    ]
+
+    blend = models.ForeignKey(Blend, on_delete=models.CASCADE, related_name='roasted_stocks')
+    roast_level = models.CharField(max_length=20, choices=ROAST_LEVELS, default='medium')
     total_weight = models.DecimalField(max_digits=10, decimal_places=3, default=0)
     total_value = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    physical_balance = models.DecimalField(max_digits=10, decimal_places=3, default=0)
+
+    class Meta:
+        # This ensures we don't have two rows for "House Blend - Light"
+        unique_together = ('blend', 'roast_level')
 
     def __str__(self):
-        return f"Roasted {self.blend.name}"
+        return f"{self.blend.name} - {self.get_roast_level_display()}"
+
 
 class RoastingLog(models.Model):
     blend = models.ForeignKey(Blend, on_delete=models.CASCADE)
+    roast_level = models.CharField(max_length=20, choices=RoastedInventory.ROAST_LEVELS, default='medium')
     date = models.DateField(auto_now_add=True)
-    input_weight = models.DecimalField(max_digits=10, decimal_places=3) # Weight before roasting
-    output_weight = models.DecimalField(max_digits=10, decimal_places=3) # Weight after roasting
+    input_weight = models.DecimalField(max_digits=10, decimal_places=3) 
+    output_weight = models.DecimalField(max_digits=10, decimal_places=3) 
     loss_percentage = models.DecimalField(max_digits=5, decimal_places=2)
 
     def __str__(self):
-        return f"Roast: {self.blend.name} ({self.output_weight}kg)"    
+        return f"Roast: {self.blend.name} ({self.roast_level})"
     
 
 class ProductionBatchUsage(models.Model):
@@ -230,3 +245,27 @@ class ProductionFlavorUsage(models.Model):
     production_log = models.ForeignKey(ProductionLog, on_delete=models.CASCADE, related_name='flavor_usages')
     flavor_batch = models.ForeignKey(FlavorBatch, on_delete=models.CASCADE)
     weight_used = models.DecimalField(max_digits=10, decimal_places=3)
+
+class RoastIngredientUsage(models.Model):
+    roasting_log = models.ForeignKey('RoastingLog', on_delete=models.CASCADE, related_name='ingredients')
+    # Can be a link to Blended Inventory OR a Flavor
+    blended_item = models.ForeignKey('BlendedInventory', on_delete=models.CASCADE, null=True, blank=True)
+    flavor_item = models.ForeignKey('FlavorType', on_delete=models.CASCADE, null=True, blank=True)
+    weight_used = models.DecimalField(max_digits=10, decimal_places=3)
+
+    def __str__(self):
+        return f"{self.weight_used}kg used in Roast #{self.roasting_log.id}"
+
+class RoastRecipe(models.Model):
+    name = models.CharField(max_length=255)
+    created_at = models.DateField(auto_now_add=True)
+
+    def __str__(self):
+        return self.name
+
+class RoastRecipeIngredient(models.Model):
+    recipe = models.ForeignKey(RoastRecipe, on_delete=models.CASCADE, related_name='ingredients')
+    # Can be a Blended Inventory item OR a Flavor
+    blended_item = models.ForeignKey('BlendedInventory', on_delete=models.CASCADE, null=True, blank=True)
+    flavor_type = models.ForeignKey('FlavorType', on_delete=models.CASCADE, null=True, blank=True)
+    standard_weight_kg = models.DecimalField(max_digits=10, decimal_places=3)

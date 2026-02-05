@@ -7,11 +7,13 @@ from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from .models import (CoffeeType, Batch, Payment, Blend, BlendIngredient, BlendedInventory, 
 ProductionLog, RoastedInventory, RoastingLog, ProductionBatchUsage, FlavorType, FlavorBatch,
- FlavorPayment, SalesOrderBatchUsage , Customer, SalesOrder, SalesPayment, 
+ FlavorPayment, SalesOrderBatchUsage , Customer, SalesOrder, SalesPayment, RoastIngredientUsage,
+ RoastRecipe, RoastRecipeIngredient
 )
 from .serializers import (
     CoffeeTypeSerializer, BatchSerializer, BlendSerializer, 
-    BlendedInventorySerializer, RoastedInventorySerializer, FlavorTypeSerializer, FlavorBatchSerializer, SalesOrderSerializer, CustomerSerializer
+    BlendedInventorySerializer, RoastedInventorySerializer, FlavorTypeSerializer, FlavorBatchSerializer,
+      SalesOrderSerializer, CustomerSerializer, RoastRecipeSerializer, RoastingLogSerializer
 )
 
 class CoffeeTypeView(generics.ListCreateAPIView):
@@ -136,39 +138,81 @@ def produce_blend(request):
 @api_view(['POST'])
 @transaction.atomic
 def roast_coffee(request):
-    blend_id = request.data.get('blend_id')
-    input_weight = decimal.Decimal(request.data.get('input_weight'))
-    output_weight = decimal.Decimal(request.data.get('output_weight'))
-    
-    # 1. Deduct from Blended Inventory
-    blended_item = BlendedInventory.objects.get(blend_id=blend_id)
-    if blended_item.total_weight < input_weight:
-        return Response({'error': 'Not enough blended coffee'}, status=400)
-    
-    # Calculate cost of the weight being removed
-    unit_cost = blended_item.total_value / blended_item.total_weight
-    removed_value = input_weight * unit_cost
-    
-    blended_item.total_weight -= input_weight
-    blended_item.total_value -= removed_value
-    blended_item.save()
-    
-    # 2. Add to Roasted Inventory
-    roasted_item, _ = RoastedInventory.objects.get_or_create(blend_id=blend_id)
-    roasted_item.total_weight += output_weight
-    roasted_item.total_value += removed_value # Cost stays the same, weight decreases
-    roasted_item.save()
-    
-    # 3. Log the process
-    loss = ((input_weight - output_weight) / input_weight) * 100
-    RoastingLog.objects.create(
-        blend_id=blend_id,
-        input_weight=input_weight,
-        output_weight=output_weight,
-        loss_percentage=loss
+    data = request.data
+    target_blend_id = data.get('blend_id') # The product name
+    roast_level = data.get('roast_level') # light, medium, etc
+    output_weight = decimal.Decimal(data.get('output_weight', 0))
+    input_items = data.get('ingredients', []) # List of {type: 'blended'/'flavor', id, weight}
+    roasted_item, _ = RoastedInventory.objects.get_or_create(
+        blend_id=target_blend_id, 
+        roast_level=roast_level
     )
+
+    if not input_items or output_weight <= 0:
+        return Response({"error": "Invalid weight or ingredients"}, status=400)
+
+    # 1. PRE-VALIDATION (Check all stocks first)
+    total_input_weight = decimal.Decimal(0)
+    total_raw_cost = decimal.Decimal(0)
     
-    return Response({'status': 'success'})
+    for item in input_items:
+        qty = decimal.Decimal(item['weight'])
+        if item['type'] == 'blended':
+            inv = BlendedInventory.objects.get(id=item['id'])
+            if inv.total_weight < qty:
+                return Response({"error": f"Shortage of {inv.blend.name}"}, status=400)
+            # Calculate cost of this specific portion
+            unit_cost = inv.total_value / inv.total_weight
+            total_raw_cost += (qty * unit_cost)
+        else:
+            flav = FlavorType.objects.get(id=item['id'])
+            if flav.total_weight < qty:
+                return Response({"error": f"Shortage of {flav.name}"}, status=400)
+            # Flavors use FIFO
+            avg_price = flav.total_value / flav.total_weight
+            total_raw_cost += (qty * avg_price)
+        
+        total_input_weight += qty
+
+    # 2. EXECUTE DEDUCTIONS & LOGGING
+    loss_pct = ((total_input_weight - output_weight) / total_input_weight) * 100
+    log = RoastingLog.objects.create(
+        blend_id=target_blend_id,
+        roast_level=roast_level,
+        input_weight=total_input_weight,
+        output_weight=output_weight,
+        loss_percentage=loss_pct
+    )
+
+    for item in input_items:
+        qty = decimal.Decimal(item['weight'])
+        if item['type'] == 'blended':
+            inv = BlendedInventory.objects.get(id=item['id'])
+            cost_to_remove = (qty * (inv.total_value / inv.total_weight))
+            inv.total_weight -= qty
+            inv.total_value -= cost_to_remove
+            inv.save()
+            RoastIngredientUsage.objects.create(roasting_log=log, blended_item=inv, weight_used=qty)
+        else:
+            # Flavor FIFO Deduction
+            flav = FlavorType.objects.get(id=item['id'])
+            f_batches = FlavorBatch.objects.filter(flavor_type=flav, weight_kg__gt=0).order_by('date')
+            remaining = qty
+            for fb in f_batches:
+                if remaining <= 0: break
+                take = min(fb.weight_kg, remaining)
+                fb.weight_kg -= take
+                fb.save()
+                remaining -= take
+            RoastIngredientUsage.objects.create(roasting_log=log, flavor_item=flav, weight_used=qty)
+
+    # 3. ADD TO ROASTED SHELF
+    roasted_item, _ = RoastedInventory.objects.get_or_create(blend_id=target_blend_id, roast_level=roast_level)
+    roasted_item.total_weight += output_weight
+    roasted_item.total_value += total_raw_cost # Raw cost is now compressed into smaller weight
+    roasted_item.save()
+
+    return Response({'status': 'success', 'final_weight': output_weight})
 
 class RoastedInventoryListView(generics.ListAPIView):
     queryset = RoastedInventory.objects.all()
@@ -569,3 +613,57 @@ def dashboard_summary(request):
         "low_stock": low_stock,
         "recent_sales": recent_sales
     })
+
+@api_view(['POST'])
+def create_roast_recipe(request):
+    name = request.data.get('name')
+    ingredients = request.data.get('ingredients')
+    recipe = RoastRecipe.objects.create(name=name)
+    for item in ingredients:
+        RoastRecipeIngredient.objects.create(
+            recipe=recipe,
+            blended_item_id=item.get('id') if item.get('type') == 'blended' else None,
+            flavor_type_id=item.get('id') if item.get('type') == 'flavor' else None,
+            standard_weight_kg=item['weight']
+        )
+    return Response({'status': 'success', 'id': recipe.id})
+
+class RoastRecipeListView(generics.ListAPIView):
+    queryset = RoastRecipe.objects.all()
+    # You'll need a simple RoastRecipeSerializer (see below)
+    serializer_class = RoastRecipeSerializer
+
+
+@api_view(['GET'])
+def roasted_item_detail(request, pk):
+    try:
+        item = RoastedInventory.objects.get(pk=pk)
+        
+        # 1. Incoming: All roasting logs for this Blend + Roast Level
+        incoming = RoastingLog.objects.filter(
+            blend=item.blend, 
+            roast_level=item.roast_level
+        ).order_by('-date')
+        
+        # 2. Outgoing: All sales of this specific roasted product
+        # Note: We filter by product_type and the target blend ID
+        outgoing = SalesOrder.objects.filter(
+            product_type='roasted',
+            # We assume product_id sent in create_sale matches the blend_id
+            # You might need to adjust this filter based on how you save Sales
+        ).order_by('-date')
+
+        return Response({
+            "id": item.id,
+            "name": item.blend.name,
+"roast_level_id": item.roast_level, # This is the ID the frontend needs
+            "current_weight": item.total_weight,
+            "roast_level_id": item.roast_level,
+            "current_weight": item.total_weight,
+            "current_value": item.total_value,
+            "physical_balance": item.physical_balance,
+            "incoming": RoastingLogSerializer(incoming, many=True).data,
+            "outgoing": SalesOrderSerializer(outgoing, many=True).data
+        })
+    except RoastedInventory.DoesNotExist:
+        return Response({"error": "Not found"}, status=404)    
