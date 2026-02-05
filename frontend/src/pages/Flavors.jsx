@@ -1,0 +1,779 @@
+import React, { useState, useEffect, useMemo } from 'react';
+import axios from 'axios';
+
+// Toast notification component
+const Toast = ({ message, type, onClose }) => (
+  <div className={`fixed top-4 right-4 z-[100] animate-slide-in ${
+    type === 'success' ? 'bg-green-500' : type === 'error' ? 'bg-red-500' : 'bg-blue-500'
+  } text-white px-6 py-4 rounded-xl shadow-2xl flex items-center gap-3`}>
+    <span className="text-xl">{type === 'success' ? '✓' : type === 'error' ? '⚠' : 'ℹ'}</span>
+    <span className="font-bold">{message}</span>
+    <button onClick={onClose} className="ml-4 text-2xl hover:scale-110 transition">&times;</button>
+  </div>
+);
+
+// Loading spinner component
+const LoadingSpinner = () => (
+  <div className="flex justify-center items-center py-20">
+    <div className="animate-spin rounded-full h-16 w-16 border-b-4 border-[#3E2723]"></div>
+  </div>
+);
+
+const translations = {
+  en: {
+    title: "Flavors Inventory",
+    addType: "+ Add Flavor",
+    addInventory: "+ Add Inventory",
+    coffeeType: "Flavor Name",
+    totalWeight: "Total Weight",
+    actions: "Actions",
+    save: "Save",
+    cancel: "Cancel",
+    langBtn: "العربية",
+    noData: "No types found. Add a type first.",
+    details: "Details",
+    close: "Close",
+    totalDebt: "Total Debt",
+    totalValue: "Total Inventory Value",
+    inventoryValue: "Inventory Value",
+    date: "Date",
+    qty: "Qty",
+    pricePerKg: "Price/kg",
+    total: "Total",
+    settle: "Settle",
+    paid: "Paid",
+    activityHistory: "Activity History",
+    noBatches: "No batches yet",
+    selectType: "Select Type",
+    weightKg: "Weight (kg)",
+    pricePer: "Price/kg",
+    totalCost: "Total Cost",
+    paymentStatus: "Payment Status",
+    fullPayment: "Full Payment",
+    fullCredit: "Full Credit",
+    orEnter: "Or enter amount paid...",
+    settleDebt: "Settle Debt",
+    full: "Full",
+    credit: "Credit",
+    partial: "Partial",
+    enterAmount: "Enter amount...",
+    amountToPay: "Amount to pay:",
+    confirmPayment: "Confirm Payment",
+    typeNamePlaceholder: "Flavor name here...",
+    errorSelectType: "Please select type and enter weight",
+    errorPositiveWeight: "Weight must be positive",
+    errorPositivePrice: "Price cannot be negative",
+    errorPaymentExceeds: "Payment exceeds total cost",
+    successTypeAdded: "Flavor added successfully!",
+    successBatchAdded: "Inventory added successfully!",
+    successPaymentSettled: "Payment settled successfully!",
+    errorServer: "Server error. Please try again.",
+    errorFetchData: "Failed to load data",
+    remaining: "Remaining",
+    loading: "Loading..."
+    
+  },
+  ar: {
+    title: "مخزون النكهات",
+    addType: "+ إضافة نكهة",
+    addInventory: "+ إضافة مخزون",
+    coffeeType: "اسم النكهة",
+    totalWeight: "إجمالي الوزن",
+    actions: "إجراءات",
+    save: "حفظ",
+    cancel: "إلغاء",
+    langBtn: "English",
+    noData: "لا توجد أنواع. أضف نوعاً أولاً.",
+    details: "التفاصيل",
+    close: "إغلاق",
+    totalDebt: "إجمالي المديونية (آجل)",
+    totalValue: "إجمالي قيمة المخزون",
+    inventoryValue: "سعر المخزون",
+    date: "التاريخ",
+    qty: "الكمية",
+    pricePerKg: "سعر الكيلو",
+    total: "الإجمالي",
+    settle: "تسوية",
+    paid: "مدفوع",
+    activityHistory: "سجل النشاط",
+    noBatches: "لا توجد شحنات بعد",
+    selectType: "اختر النوع",
+    weightKg: "الوزن (كجم)",
+    pricePer: "سعر الكيلو",
+    totalCost: "التكلفة الإجمالية",
+    paymentStatus: "حالة الدفع للمورد",
+    fullPayment: "دفع كامل",
+    fullCredit: "آجل كلي",
+    orEnter: "أو اكتب المبلغ المدفوع...",
+    settleDebt: "تسوية مديونية",
+    full: "كامل",
+    credit: "آجل",
+    partial: "جزء",
+    enterAmount: "أدخل المبلغ...",
+    amountToPay: "سيتم دفع:",
+    confirmPayment: "تأكيد العملية",
+    typeNamePlaceholder: "اسم النكهة هنا...",
+    errorSelectType: "الرجاء اختيار النوع وإدخال الوزن",
+    errorPositiveWeight: "الوزن يجب أن يكون موجباً",
+    errorPositivePrice: "السعر لا يمكن أن يكون سالباً",
+    errorPaymentExceeds: "المبلغ المدفوع يتجاوز الإجمالي",
+    successTypeAdded: "تم إضافة النكهة بنجاح!",
+    successBatchAdded: "تم إضافة المخزون بنجاح!",
+    successPaymentSettled: "تم تسوية الدفع بنجاح!",
+    errorServer: "خطأ في الخادم. حاول مرة أخرى.",
+    errorFetchData: "فشل تحميل البيانات",
+    remaining: "المتبقي",
+    loading: "جاري التحميل..."
+  }
+};
+
+// CORRECT - works in browser
+const API_BASE = 'http://127.0.0.1:8000/api';
+
+const App = () => {
+  const [lang, setLang] = useState(localStorage.getItem('patria_lang') || 'en');
+  const [types, setTypes] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [showTypeModal, setShowTypeModal] = useState(false);
+  const [showBatchModal, setShowBatchModal] = useState(false);
+  const [newTypeName, setNewTypeName] = useState("");
+  const [expandedRows, setExpandedRows] = useState({});
+  const [showSettleModal, setShowSettleModal] = useState(false);
+  const [settleData, setSettleData] = useState({ batchId: null, remaining: 0, amount: 0, mode: 'full' });
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [toast, setToast] = useState(null);
+  const [formErrors, setFormErrors] = useState({});
+  
+  const [newBatch, setNewBatch] = useState({
+    coffee_type: "",
+    weight_kg: "",
+    price_per_kg: "",
+    total_cost: "",
+    paid_amount: "",
+  });
+
+  useEffect(() => {
+    localStorage.setItem('patria_lang', lang);
+    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+  }, [lang]);
+
+  const t = translations[lang];
+
+  useEffect(() => { fetchData(); }, []);
+
+  // Memoized calculations
+  const totalDebt = useMemo(() => 
+    types.reduce((sum, t) => sum + (parseFloat(t.total_debt) || 0), 0),
+    [types]
+  );
+
+  const totalValue = useMemo(() => 
+    types.reduce((sum, t) => sum + (parseFloat(t.total_value) || 0), 0),
+    [types]
+  );
+
+  const showToast = (message, type = 'success') => {
+    setToast({ message, type });
+    setTimeout(() => setToast(null), 3000);
+  };
+
+  const fetchData = async () => {
+    setLoading(true);
+    try {
+      const res = await axios.get(`${API_BASE}/products/flavors/`);
+      setTypes(res.data);
+    } catch (err) {
+      showToast(t.errorFetchData, 'error');
+      console.error("Fetch error:", err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const validateTypeName = (name) => {
+    if (!name || name.trim().length === 0) {
+      return "Name is required";
+    }
+    if (name.length > 100) {
+      return "Name too long (max 100 characters)";
+    }
+    return null;
+  };
+
+  const validateBatch = () => {
+    const errors = {};
+    
+    if (!newBatch.coffee_type) {
+      errors.coffee_type = t.errorSelectType;
+    }
+    
+    const weight = parseFloat(newBatch.weight_kg);
+    if (!weight || weight <= 0) {
+      errors.weight_kg = t.errorPositiveWeight;
+    }
+    
+    const price = parseFloat(newBatch.price_per_kg);
+    if (price < 0) {
+      errors.price_per_kg = t.errorPositivePrice;
+    }
+    
+    const paid = parseFloat(newBatch.paid_amount) || 0;
+    const total = parseFloat(newBatch.total_cost) || 0;
+    if (paid > total) {
+      errors.paid_amount = t.errorPaymentExceeds;
+    }
+    
+    return errors;
+  };
+
+  const handleSaveType = async () => {
+    const error = validateTypeName(newTypeName);
+    if (error) {
+      setFormErrors({ name: error });
+      return;
+    }
+    
+    setFormErrors({});
+    
+    try {
+      await axios.post(`${API_BASE}/products/flavors/`, { 
+        name: newTypeName.trim() 
+      });
+      await fetchData();
+      setShowTypeModal(false);
+      setNewTypeName("");
+      showToast(t.successTypeAdded, 'success');
+    } catch (err) {
+      console.error("Error details:", err.response?.data);
+      showToast(t.errorServer, 'error');
+    }
+  };
+
+  const handleSaveBatch = async () => {
+    const errors = validateBatch();
+    if (Object.keys(errors).length > 0) {
+      setFormErrors(errors);
+      return;
+    }
+    
+    setFormErrors({});
+    
+try {
+      await axios.post(`${API_BASE}/products/flavor-batches/`, {
+        flavor_type: newBatch.coffee_type, // Changed key to flavor_type
+        date: new Date().toISOString().split('T')[0],
+        weight_kg: parseFloat(newBatch.weight_kg),
+        price_per_kg: parseFloat(newBatch.price_per_kg),
+        total_cost: parseFloat(newBatch.total_cost),
+        paid_amount: parseFloat(newBatch.paid_amount) || 0
+      });
+      
+      await fetchData();
+      setShowBatchModal(false);
+      setNewBatch({ 
+        coffee_type: "", 
+        weight_kg: "", 
+        price_per_kg: "", 
+        total_cost: "", 
+        paid_amount: "" 
+      });
+      showToast(t.successBatchAdded, 'success');
+    } catch (err) {
+      console.error("Error:", err);
+      showToast(t.errorServer, 'error');
+    }
+  };
+
+  const openSettleModal = (batchId, remaining) => {
+    setSettleData({ 
+      batchId, 
+      remaining: parseFloat(remaining), 
+      amount: parseFloat(remaining), 
+      mode: 'full' 
+    });
+    setShowSettleModal(true);
+  };
+
+  const submitSettlePayment = async () => {
+    try {
+      await axios.post(`${API_BASE}/products/settle-flavor-payment/`, {
+        batch_id: settleData.batchId, // Changed endpoint to settle-flavor-payment
+        amount: parseFloat(settleData.amount)
+      });
+      await fetchData();
+      setShowSettleModal(false);
+      showToast(t.successPaymentSettled, 'success');
+    } catch (err) {
+      console.error("Settlement error:", err);
+      showToast(t.errorServer, 'error');
+    }
+  };
+
+  const updatePrice = (field, value) => {
+    const val = value === '' ? '' : parseFloat(value) || 0;
+    let updated = { ...newBatch, [field]: value };
+    
+    if (field === 'price_per_kg' || field === 'weight_kg') {
+      const weight = parseFloat(updated.weight_kg) || 0;
+      const price = parseFloat(updated.price_per_kg) || 0;
+      updated.total_cost = weight && price ? (price * weight).toFixed(2) : '';
+    } else if (field === 'total_cost') {
+      const weight = parseFloat(updated.weight_kg) || 0;
+      if (weight > 0 && val) {
+        updated.price_per_kg = (val / weight).toFixed(2);
+      }
+    }
+    
+    setNewBatch(updated);
+  };
+
+  return (
+  <div className={`min-h-screen bg-[#F3F4F6] ${lang === 'ar' ? 'font-arabic' : ''}`} dir={lang === 'ar' ? 'rtl' : 'ltr'}>
+      
+
+
+      <div className="max-w-7xl mx-auto space-y-6 p-4 md:p-8">
+
+
+        {/* Header Card */}
+        <div className="bg-white p-6 rounded-2xl shadow-lg flex justify-between items-center border border-gray-200 hover:shadow-xl transition-shadow duration-300">
+          <h2 className="font-bold text-3xl text-[#3E2723] flex items-center gap-3">
+            <span className="text-4xl">☕</span>
+            {t.title}
+          </h2>
+          <div className="flex gap-3">
+            <button 
+              onClick={() => setShowTypeModal(true)} 
+              className="bg-[#3E2723] text-white px-5 py-3 rounded-xl font-bold hover:bg-black hover:scale-105 transition-all duration-300 shadow-md hover:shadow-lg"
+            >
+              {t.addType}
+            </button>
+            <button 
+              onClick={() => setShowBatchModal(true)} 
+              className="bg-[#556B2F] text-white px-5 py-3 rounded-xl font-bold hover:bg-[#3e4f21] hover:scale-105 transition-all duration-300 shadow-md hover:shadow-lg"
+            >
+              {t.addInventory}
+            </button>
+          </div>
+        </div>
+
+        {/* Stats Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="bg-white p-6 rounded-2xl shadow-lg border-l-8 border-red-600 hover:shadow-xl transition-all duration-300 hover:scale-[1.02]">
+            <p className="text-xs text-gray-400 font-bold uppercase mb-2">{t.totalDebt}</p>
+            <p className="text-3xl font-black text-red-600">{totalDebt.toFixed(2)} EGP</p>
+          </div>
+          <div className="bg-white p-6 rounded-2xl shadow-lg border-l-8 border-[#556B2F] hover:shadow-xl transition-all duration-300 hover:scale-[1.02]">
+            <p className="text-xs text-gray-400 font-bold uppercase mb-2">{t.totalValue}</p>
+            <p className="text-3xl font-black text-[#556B2F]">{totalValue.toFixed(2)} EGP</p>
+          </div>
+        </div>
+
+        {/* Table Area */}
+        <div className="bg-white rounded-2xl shadow-xl overflow-hidden border border-gray-300">
+          {loading ? (
+            <LoadingSpinner />
+          ) : types.length === 0 ? (
+            <div className="p-20 text-center">
+              <div className="text-6xl mb-4">📦</div>
+              <p className="text-gray-400 font-bold text-lg">{t.noData}</p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="min-w-full">
+                <thead className="bg-[#3E2723] text-white text-center">
+                  <tr>
+                    <th className="px-6 py-4 font-bold">{t.coffeeType}</th>
+                    <th className="px-6 py-4 font-bold">{t.totalWeight}</th>
+                    <th className="px-6 py-4 font-bold">{t.inventoryValue}</th>
+                    <th className="px-6 py-4 font-bold">{t.actions}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-200 text-center">
+                  {types.map(type => (
+                    <React.Fragment key={type.id}>
+                      <tr className="hover:bg-gray-50 transition-colors duration-200">
+                        <td className="px-6 py-5 font-bold text-[#3E2723]">{type.name}</td>
+                        <td className="px-6 py-5 font-black text-xl text-gray-700">{type.total_weight || 0} kg</td>
+                        <td className="px-6 py-5 font-bold text-[#556B2F]">{type.total_value || 0} EGP</td>
+                        <td className="px-6 py-5">
+                          <button 
+                            onClick={() => setExpandedRows({...expandedRows, [type.id]: !expandedRows[type.id]})} 
+                            className="bg-[#F3F4F6] px-4 py-2 rounded-lg font-bold border hover:bg-[#3E2723] hover:text-white transition-all duration-300 hover:scale-105"
+                          >
+                            {expandedRows[type.id] ? t.close : t.details}
+                          </button>
+                        </td>
+                      </tr>
+                      
+                      {expandedRows[type.id] && (
+                        <tr className="bg-gradient-to-br from-[#FAF9F6] to-[#F3F4F6]">
+                          <td colSpan="4" className="p-6">
+                            <div className="bg-white border-2 border-dashed border-gray-300 rounded-xl p-6 shadow-inner">
+                              <h4 className="font-bold mb-4 text-[#3E2723] border-b-2 pb-3 flex justify-between items-center">
+                                <span className="text-lg">{t.activityHistory}</span>
+                                <span className="text-xs text-gray-400 bg-gray-100 px-3 py-1 rounded-full">ID: {type.id}</span>
+                              </h4>
+                              
+                              {(!type.batches || type.batches.length === 0) ? (
+                                <div className="text-center py-8 text-gray-400">
+                                  <div className="text-4xl mb-2">📭</div>
+                                  <p>{t.noBatches}</p>
+                                </div>
+                              ) : (
+                                <div className="overflow-x-auto">
+                                  <table className="w-full text-sm">
+                                    <thead className="text-gray-500 border-b-2">
+                                      <tr>
+                                        <th className="pb-3 text-start px-2">{t.date}</th>
+                                        <th className="pb-3 text-center px-2">{t.qty}</th>
+                                        <th className="pb-3 text-center px-2">{t.pricePerKg}</th>
+                                        <th className="pb-3 text-center px-2">{t.total}</th>
+                                        <th className="pb-3 text-center px-2">{t.remaining}</th>
+                                      </tr>
+                                    </thead>
+                                    <tbody>
+  {type.batches && type.batches.map((batch, index) => {
+    const remainingDebt = parseFloat(batch.total_cost) - parseFloat(batch.paid_amount);
+    const currentValue = parseFloat(batch.weight_kg) * parseFloat(batch.price_per_kg);
+    
+    return (
+      <React.Fragment key={index}>
+        <tr className="border-t hover:bg-gray-50 transition-colors">
+          <td className="py-4 px-2 text-start text-gray-600 font-medium">{batch.date}</td>
+          <td className="py-4 px-2 text-center">
+            <div className="font-bold text-[#556B2F]">{batch.weight_kg} kg</div>
+            <div className="text-[10px] text-gray-400">{lang === 'ar' ? 'متبقي من الشحنة' : 'Remaining in Stock'}</div>
+          </td>
+          <td className="py-4 px-2 text-center text-gray-500">{batch.price_per_kg} EGP</td>
+          <td className="py-4 px-2 text-center">
+            <div className="font-black text-[#3E2723]">{currentValue.toFixed(2)} EGP</div>
+            <div className="text-[10px] text-blue-500 uppercase font-bold">{lang === 'ar' ? 'قيمة المتبقي' : 'Value of Stock'}</div>
+          </td>
+          <td className="py-4 px-2 text-center">
+            {remainingDebt > 0 ? (
+              <div className="flex flex-col items-center gap-1">
+                <span className="text-red-600 font-bold bg-red-50 px-2 py-0.5 rounded text-xs">{remainingDebt.toFixed(2)}</span>
+                <button 
+                  onClick={() => openSettleModal(batch.id, remainingDebt)} 
+                  className="bg-red-100 text-red-700 px-3 py-1 rounded-lg text-[10px] font-black hover:bg-red-600 hover:text-white transition-all"
+                >
+                  {t.settle}
+                </button>
+              </div>
+            ) : (
+              <span className="text-green-600 font-bold bg-green-50 px-3 py-1 rounded-full text-xs">✓ {t.paid}</span>
+            )}
+          </td>
+        </tr>
+        
+                                            {/* FIFO Usage details for this specific batch */}
+                                            {batch.usages && batch.usages.length > 0 && (
+                                            <tr>
+                                                <td colSpan="5" className="px-8 pb-4">
+                                                <div className="bg-gray-100/50 rounded-xl p-3 border-l-4 border-blue-400">
+                                                    <p className="text-[10px] font-black text-gray-400 uppercase mb-2 tracking-widest">
+                                                    {lang === 'ar' ? 'سجل السحب للتوليف (FIFO):' : 'FIFO Deduction History:'}
+                                                    </p>
+                                                    <div className="space-y-1">
+                                                    {batch.usages.map((u, i) => (
+                                                        <div key={i} className="flex justify-between text-xs border-b border-gray-200 pb-1">
+                                                        <span className="text-gray-600 italic">{u.usage_date} - {lang === 'ar' ? 'توليفة' : 'Blend'}: <b className="text-[#3E2723]">{u.blend_name}</b></span>
+                                                        <span className="font-black text-red-500">-{u.weight_used} kg</span>
+                                                    </div>
+                                                    ))}
+                                                    </div>
+                                                </div>
+                                                </td>
+                                            </tr>
+                                            )}
+                                        </React.Fragment>
+                                        );
+                                    })}
+                                    </tbody>
+                                    </table>
+                                </div>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                    </React.Fragment>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* MODAL 1: ADD TYPE */}
+      {showTypeModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-fade-in">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden animate-scale-in">
+            <div className="bg-[#3E2723] p-5 text-white flex justify-between items-center">
+              <h3 className="font-bold text-xl">{t.addType}</h3>
+              <button 
+                onClick={() => {
+                  setShowTypeModal(false);
+                  setFormErrors({});
+                  setNewTypeName("");
+                }} 
+                className="text-2xl hover:scale-110 transition-transform"
+              >
+                &times;
+              </button>
+            </div>
+            <div className="p-8">
+              <input 
+                type="text" 
+                value={newTypeName} 
+                onChange={(e) => setNewTypeName(e.target.value)} 
+                className={`w-full border-2 p-4 rounded-xl mb-2 outline-none focus:border-[#556B2F] transition-all ${
+                  formErrors.name ? 'border-red-500' : ''
+                }`}
+                placeholder={t.typeNamePlaceholder}
+                maxLength={100}
+              />
+              {formErrors.name && (
+                <p className="text-red-500 text-sm mb-4">{formErrors.name}</p>
+              )}
+              <div className="flex gap-3">
+                <button 
+                  onClick={() => {
+                    setShowTypeModal(false);
+                    setFormErrors({});
+                    setNewTypeName("");
+                  }}
+                  className="flex-1 bg-gray-200 text-gray-700 py-4 rounded-xl font-bold hover:bg-gray-300 transition-all"
+                >
+                  {t.cancel}
+                </button>
+                <button 
+                  onClick={handleSaveType} 
+                  className="flex-1 bg-[#3E2723] text-white py-4 rounded-xl font-bold hover:bg-black transition-all hover:scale-105"
+                >
+                  {t.save}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 2: ADD INVENTORY (BATCH) */}
+      {showBatchModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-fade-in">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden animate-scale-in">
+            <div className="bg-[#556B2F] p-5 text-white flex justify-between items-center">
+              <h3 className="font-bold text-xl">{t.addInventory}</h3>
+              <button 
+                onClick={() => {
+                  setShowBatchModal(false);
+                  setFormErrors({});
+                  setNewBatch({ coffee_type: "", weight_kg: "", price_per_kg: "", total_cost: "", paid_amount: "" });
+                }} 
+                className="text-2xl hover:scale-110 transition-transform"
+              >
+                &times;
+              </button>
+            </div>
+            <div className="p-8 space-y-4 text-sm">
+              <div>
+                <select 
+                  className={`w-full border-2 p-3 rounded-xl ${formErrors.coffee_type ? 'border-red-500' : ''}`}
+                  value={newBatch.coffee_type}
+                  onChange={(e) => setNewBatch({...newBatch, coffee_type: e.target.value})}
+                >
+                  <option value="">-- {t.selectType} --</option>
+                  {types.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+                </select>
+                {formErrors.coffee_type && (
+                  <p className="text-red-500 text-xs mt-1">{formErrors.coffee_type}</p>
+                )}
+              </div>
+              
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <input 
+                    type="number" 
+                    value={newBatch.weight_kg}
+                    placeholder={t.weightKg}
+                    className={`w-full border-2 p-3 rounded-xl ${formErrors.weight_kg ? 'border-red-500' : ''}`}
+                    onChange={(e) => updatePrice('weight_kg', e.target.value)} 
+                  />
+                  {formErrors.weight_kg && (
+                    <p className="text-red-500 text-xs mt-1">{formErrors.weight_kg}</p>
+                  )}
+                </div>
+                <div>
+                  <input 
+                    type="number" 
+                    value={newBatch.price_per_kg} 
+                    placeholder={t.pricePer}
+                    className={`w-full border-2 p-3 rounded-xl ${formErrors.price_per_kg ? 'border-red-500' : ''}`}
+                    onChange={(e) => updatePrice('price_per_kg', e.target.value)} 
+                  />
+                  {formErrors.price_per_kg && (
+                    <p className="text-red-500 text-xs mt-1">{formErrors.price_per_kg}</p>
+                  )}
+                </div>
+              </div>
+              
+              <input 
+                type="number" 
+                value={newBatch.total_cost} 
+                placeholder={t.totalCost}
+                className="w-full border-2 p-3 rounded-xl font-bold bg-gray-50" 
+                onChange={(e) => updatePrice('total_cost', e.target.value)} 
+              />
+              
+              <div className="bg-red-50 p-4 rounded-xl border border-red-100">
+                <label className="block text-xs font-bold text-red-800 uppercase mb-2">
+                  {t.paymentStatus}
+                </label>
+                <div className="flex gap-2 mb-3">
+                  <button 
+                    onClick={() => setNewBatch({...newBatch, paid_amount: newBatch.total_cost})} 
+                    className="bg-green-600 text-white text-xs px-3 py-2 rounded-lg font-bold hover:bg-green-700 transition-all hover:scale-105"
+                  >
+                    {t.fullPayment}
+                  </button>
+                  <button 
+                    onClick={() => setNewBatch({...newBatch, paid_amount: "0"})} 
+                    className="bg-red-600 text-white text-xs px-3 py-2 rounded-lg font-bold hover:bg-red-700 transition-all hover:scale-105"
+                  >
+                    {t.fullCredit}
+                  </button>
+                </div>
+                <div>
+                  <input 
+                    type="number" 
+                    value={newBatch.paid_amount}
+                    onChange={(e) => setNewBatch({...newBatch, paid_amount: e.target.value})}
+                    className={`w-full border-2 p-2 rounded-lg text-sm ${formErrors.paid_amount ? 'border-red-500' : ''}`}
+                    placeholder={t.orEnter}
+                  />
+                  {formErrors.paid_amount && (
+                    <p className="text-red-500 text-xs mt-1">{formErrors.paid_amount}</p>
+                  )}
+                </div>
+              </div>
+              
+              <div className="flex gap-3 pt-2">
+                <button 
+                  onClick={() => {
+                    setShowBatchModal(false);
+                    setFormErrors({});
+                    setNewBatch({ coffee_type: "", weight_kg: "", price_per_kg: "", total_cost: "", paid_amount: "" });
+                  }}
+                  className="flex-1 bg-gray-200 text-gray-700 py-4 rounded-xl font-bold hover:bg-gray-300 transition-all"
+                >
+                  {t.cancel}
+                </button>
+                <button 
+                  onClick={handleSaveBatch} 
+                  className="flex-1 bg-[#556B2F] text-white py-4 rounded-xl font-bold text-lg hover:bg-black transition-all hover:scale-105"
+                >
+                  {t.save}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 3: SETTLE PAYMENT */}
+      {showSettleModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-fade-in">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden animate-scale-in">
+            <div className="bg-[#3E2723] p-5 text-white flex justify-between items-center">
+              <h3 className="font-bold text-xl">{t.settleDebt}</h3>
+              <button 
+                onClick={() => setShowSettleModal(false)} 
+                className="text-2xl hover:scale-110 transition-transform"
+              >
+                &times;
+              </button>
+            </div>
+            <div className="p-8 space-y-6">
+              <div className="flex gap-2">
+                <button 
+                  onClick={() => setSettleData({...settleData, mode: 'full', amount: settleData.remaining})} 
+                  className={`flex-1 p-3 rounded-lg border-2 font-bold transition-all hover:scale-105 ${
+                    settleData.mode === 'full' ? 'border-[#556B2F] bg-green-50 shadow-md' : 'border-gray-200'
+                  }`}
+                >
+                  {t.full}
+                </button>
+                <button 
+                  onClick={() => setSettleData({...settleData, mode: 'none', amount: 0})} 
+                  className={`flex-1 p-3 rounded-lg border-2 font-bold transition-all hover:scale-105 ${
+                    settleData.mode === 'none' ? 'border-red-600 bg-red-50 shadow-md' : 'border-gray-200'
+                  }`}
+                >
+                  {t.credit}
+                </button>
+                <button 
+                  onClick={() => setSettleData({...settleData, mode: 'partial', amount: ''})} 
+                  className={`flex-1 p-3 rounded-lg border-2 font-bold transition-all hover:scale-105 ${
+                    settleData.mode === 'partial' ? 'border-blue-600 bg-blue-50 shadow-md' : 'border-gray-200'
+                  }`}
+                >
+                  {t.partial}
+                </button>
+              </div>
+
+              {settleData.mode === 'partial' && (
+                <input 
+                  type="number" 
+                  className="w-full border-2 p-4 rounded-xl outline-none focus:border-[#556B2F] text-center font-bold" 
+                  placeholder={t.enterAmount}
+                  onChange={(e) => setSettleData({...settleData, amount: e.target.value})}
+                />
+              )}
+
+              <div className="text-center font-bold text-gray-600 bg-gradient-to-r from-gray-50 to-gray-100 p-5 rounded-xl border-2 border-dashed">
+                <p className="text-sm mb-2">{t.amountToPay}</p>
+                <p className="text-[#556B2F] text-3xl">{settleData.amount} EGP</p>
+              </div>
+
+              <button 
+                onClick={submitSettlePayment} 
+                className="w-full bg-[#3E2723] text-white py-4 rounded-xl font-bold text-lg hover:bg-black transition-all hover:scale-105 shadow-lg"
+              >
+                {t.confirmPayment}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <style>{`
+        @keyframes fade-in {
+          from { opacity: 0; }
+          to { opacity: 1; }
+        }
+        @keyframes scale-in {
+          from { transform: scale(0.9); opacity: 0; }
+          to { transform: scale(1); opacity: 1; }
+        }
+        @keyframes slide-in {
+          from { transform: translateX(100%); }
+          to { transform: translateX(0); }
+        }
+        .animate-fade-in {
+          animation: fade-in 0.2s ease-out;
+        }
+        .animate-scale-in {
+          animation: scale-in 0.3s ease-out;
+        }
+        .animate-slide-in {
+          animation: slide-in 0.3s ease-out;
+        }
+      `}</style>
+    </div>
+  );
+};
+
+export default App;

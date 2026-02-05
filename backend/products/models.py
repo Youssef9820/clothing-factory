@@ -1,0 +1,232 @@
+import decimal
+from django.db import models
+
+class CoffeeType(models.Model):
+    name = models.CharField(max_length=255)
+    physical_balance = models.DecimalField(max_digits=10, decimal_places=3, default=0)
+    
+    @property
+    def total_weight(self):
+        return sum(batch.weight_kg for batch in self.batches.all())
+    
+    @property
+    def total_value(self):
+        # Calculation changed: Only count the value of the weight still in stock
+        return sum(batch.weight_kg * batch.price_per_kg for batch in self.batches.all())
+    
+    @property
+    def total_debt(self):
+        return sum((batch.total_cost - batch.paid_amount) for batch in self.batches.all())
+
+    def __str__(self):
+        return self.name
+
+class Batch(models.Model):
+    coffee_type = models.ForeignKey(CoffeeType, on_delete=models.CASCADE, related_name='batches')
+    date = models.DateField()
+    weight_kg = models.DecimalField(max_digits=10, decimal_places=3)
+    price_per_kg = models.DecimalField(max_digits=10, decimal_places=2)
+    total_cost = models.DecimalField(max_digits=10, decimal_places=2)
+    paid_amount = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+
+    def __str__(self):
+        return f"{self.coffee_type.name} - {self.date}"
+
+class Payment(models.Model):
+    batch = models.ForeignKey(Batch, on_delete=models.CASCADE, related_name='payments')
+    date = models.DateField(auto_now_add=True)
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+
+class Blend(models.Model):
+    name = models.CharField(max_length=255)
+    created_at = models.DateField(auto_now_add=True)
+
+class BlendIngredient(models.Model):
+    blend = models.ForeignKey(Blend, on_delete=models.CASCADE, related_name='ingredients')
+    # Both are optional so an ingredient can be EITHER coffee or a flavor
+    coffee_type = models.ForeignKey(CoffeeType, on_delete=models.CASCADE, null=True, blank=True)
+    flavor_type = models.ForeignKey('FlavorType', on_delete=models.CASCADE, null=True, blank=True)
+    standard_weight_kg = models.DecimalField(max_digits=10, decimal_places=3)
+
+class BlendedInventory(models.Model):
+    blend = models.ForeignKey(Blend, on_delete=models.CASCADE)
+    total_weight = models.DecimalField(max_digits=10, decimal_places=3, default=0)
+    total_value = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    physical_balance = models.DecimalField(max_digits=10, decimal_places=3, default=0)
+
+    @property
+    def price_per_kg(self):
+        if self.total_weight > 0:
+            return self.total_value / self.total_weight
+        return 0
+
+
+class ProductionLog(models.Model):
+    blend = models.ForeignKey(Blend, on_delete=models.CASCADE, related_name='production_runs')
+    date = models.DateField(auto_now_add=True)
+    weight_produced = models.DecimalField(max_digits=10, decimal_places=3)
+    total_cost = models.DecimalField(max_digits=10, decimal_places=2)
+
+    def __str__(self):
+        return f"Produced {self.weight_produced}kg of {self.blend.name}"    
+    
+class RoastedInventory(models.Model):
+    blend = models.OneToOneField(Blend, on_delete=models.CASCADE, related_name='roasted_stock')
+    total_weight = models.DecimalField(max_digits=10, decimal_places=3, default=0)
+    total_value = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+
+    def __str__(self):
+        return f"Roasted {self.blend.name}"
+
+class RoastingLog(models.Model):
+    blend = models.ForeignKey(Blend, on_delete=models.CASCADE)
+    date = models.DateField(auto_now_add=True)
+    input_weight = models.DecimalField(max_digits=10, decimal_places=3) # Weight before roasting
+    output_weight = models.DecimalField(max_digits=10, decimal_places=3) # Weight after roasting
+    loss_percentage = models.DecimalField(max_digits=5, decimal_places=2)
+
+    def __str__(self):
+        return f"Roast: {self.blend.name} ({self.output_weight}kg)"    
+    
+
+class ProductionBatchUsage(models.Model):
+    production_log = models.ForeignKey(ProductionLog, on_delete=models.CASCADE, related_name='batch_usages')
+    batch = models.ForeignKey(Batch, on_delete=models.CASCADE, related_name='usages') # Added related_name='usages'
+    weight_used = models.DecimalField(max_digits=10, decimal_places=3)
+
+    def __str__(self):
+        return f"{self.weight_used}kg from Batch {self.batch.id}"    
+    
+class FlavorType(models.Model):
+    name = models.CharField(max_length=255)
+    physical_balance = models.DecimalField(max_digits=10, decimal_places=3, default=0)
+
+    @property
+    def total_weight(self):
+        return sum(batch.weight_kg for batch in self.flavor_batches.all())
+
+    @property
+    def total_value(self):
+        return sum(batch.weight_kg * batch.price_per_kg for batch in self.flavor_batches.all())
+
+    @property
+    def total_debt(self):
+        return sum((batch.total_cost - batch.paid_amount) for batch in self.flavor_batches.all())
+
+    def __str__(self):
+        return self.name
+
+class FlavorBatch(models.Model):
+    flavor_type = models.ForeignKey(FlavorType, on_delete=models.CASCADE, related_name='flavor_batches')
+    date = models.DateField()
+    weight_kg = models.DecimalField(max_digits=10, decimal_places=3)
+    price_per_kg = models.DecimalField(max_digits=10, decimal_places=2)
+    total_cost = models.DecimalField(max_digits=10, decimal_places=2)
+    paid_amount = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+
+class FlavorPayment(models.Model):
+    batch = models.ForeignKey(FlavorBatch, on_delete=models.CASCADE, related_name='payments')
+    date = models.DateField(auto_now_add=True)
+    amount = models.DecimalField(max_digits=10, decimal_places=2)    
+
+class Customer(models.Model):
+    name = models.CharField(max_length=255)
+    phone = models.CharField(max_length=20, blank=True, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+    @property
+    def total_purchases(self):
+        return sum(order.total_amount for order in self.orders.all())
+
+    @property
+    def total_paid(self):
+        # Sum of all payments across all their orders
+        return sum(payment.amount for order in self.orders.all() for payment in order.sales_payments.all())
+
+    @property
+    def total_debt(self):
+        # Total of all orders minus all payments
+        orders = self.orders.all()
+        total_ordered = sum(o.total_amount for o in orders)
+        total_paid = sum(p.amount for o in orders for p in o.sales_payments.all())
+        return total_ordered - total_paid
+
+
+    @property
+    def balance(self):
+        return self.total_purchases - self.total_paid
+
+    def __str__(self):
+        return self.name
+
+class SalesOrder(models.Model):
+    PAYMENT_STATUS = [
+        ('paid', 'Fully Paid'),
+        ('partial', 'Partial Payment'),
+        ('credit', 'On Credit (Debt)'),
+    ]
+    
+    PRODUCT_TYPES = [
+        ('green', 'Green Coffee'),
+        ('blended', 'Blended Coffee'),
+        ('roasted', 'Roasted Coffee'),
+    ]
+
+    customer = models.ForeignKey(Customer, on_delete=models.CASCADE, related_name='orders')
+    # coffee_type is null=True to allow selling Roasted Blends in the future
+    coffee_type = models.ForeignKey(CoffeeType, on_delete=models.CASCADE, null=True, blank=True)
+    product_type = models.CharField(max_length=10, choices=PRODUCT_TYPES, default='green')
+    
+    date = models.DateField()
+    weight_kg = models.DecimalField(max_digits=10, decimal_places=3)
+    price_per_kg = models.DecimalField(max_digits=10, decimal_places=2)
+    total_amount = models.DecimalField(max_digits=10, decimal_places=2)
+    
+    # FIFO & Accounting Fields
+    total_fifo_cost = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    profit = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    status = models.CharField(max_length=10, choices=PAYMENT_STATUS, default='credit')
+
+    @property
+    def paid_amount(self):
+        return sum(payment.amount for payment in self.sales_payments.all())
+
+    @property
+    def remaining_debt(self):
+        return self.total_amount - self.paid_amount
+
+    def __str__(self):
+        return f"Order {self.id} - {self.customer.name} ({self.get_product_type_display()})"
+
+
+class SalesOrderBatchUsage(models.Model):
+    """
+    Phase 1: Sale FIFO Tracker
+    Records exactly which Green Coffee Purchase Batches were used for a specific sale.
+    """
+    sales_order = models.ForeignKey(SalesOrder, on_delete=models.CASCADE, related_name='batch_usages')
+    batch = models.ForeignKey(Batch, on_delete=models.CASCADE, related_name='sales_usages')
+    weight_used = models.DecimalField(max_digits=10, decimal_places=3)
+    cost_at_sale = models.DecimalField(max_digits=10, decimal_places=2) # batch.price_per_kg * weight_used
+
+    def __str__(self):
+        return f"{self.weight_used}kg from Batch {self.batch.id} for Order {self.sales_order.id}"
+
+
+class SalesPayment(models.Model):
+    """
+    Phase 3: Customer Payment Model
+    Records installments paid by customers towards a specific Sales Order.
+    """
+    sales_order = models.ForeignKey(SalesOrder, on_delete=models.CASCADE, related_name='sales_payments')
+    date = models.DateField(auto_now_add=True)
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+
+    def __str__(self):
+        return f"Payment of {self.amount} for Order {self.sales_order.id}"
+    
+class ProductionFlavorUsage(models.Model):
+    production_log = models.ForeignKey(ProductionLog, on_delete=models.CASCADE, related_name='flavor_usages')
+    flavor_batch = models.ForeignKey(FlavorBatch, on_delete=models.CASCADE)
+    weight_used = models.DecimalField(max_digits=10, decimal_places=3)

@@ -1,0 +1,37 @@
+from django.urls import path
+from .views import (
+    CoffeeTypeView, BatchCreateView, settle_payment, 
+    create_recipe, BlendListView, produce_blend, 
+    BlendedInventoryListView, roast_coffee, RoastedInventoryListView, inventory_costs_report, 
+    update_physical_balance, FlavorTypeView, FlavorBatchCreateView, settle_flavor_payment,
+    settle_customer_payment, create_sale, customer_list, financial_dashboard,  dashboard_summary
+
+)
+
+urlpatterns = [
+    path('green-coffee/', CoffeeTypeView.as_view(), name='green-coffee-list'),
+    path('batches/', BatchCreateView.as_view(), name='batch-create'),
+    path('settle-payment/', settle_payment, name='settle-payment'),
+    path('create-recipe/', create_recipe, name='create-recipe'),
+    path('blends-list/', BlendListView.as_view(), name='blend-list'),
+    path('produce/', produce_blend, name='produce-blend'),
+    path('blended-inventory/', BlendedInventoryListView.as_view(), name='blended-inventory'),
+    path('roast/', roast_coffee, name='roast-coffee'),
+    path('roasted-inventory/', RoastedInventoryListView.as_view(), name='roasted-inventory'),
+    path('reports/inventory-costs/', inventory_costs_report, name='inventory-report'),
+    path('reports/update-physical/', update_physical_balance, name='update-physical'),
+    path('flavors/', FlavorTypeView.as_view(), name='flavor-list'),
+    path('flavor-batches/', FlavorBatchCreateView.as_view(), name='flavor-batch-create'),
+    path('settle-flavor-payment/', settle_flavor_payment, name='settle-flavor-payment'),
+    path('customers/', customer_list, name='customer-list'),
+    path('create-sale/', create_sale, name='create-sale'),
+    path('settle-customer-payment/', settle_customer_payment, name='settle-customer-payment'),
+    path('reports/financial-dashboard/', financial_dashboard, name='financial-dashboard'),
+    path('dashboard-summary/', dashboard_summary, name='dashboard-summary'),
+
+
+
+
+]
+
+
