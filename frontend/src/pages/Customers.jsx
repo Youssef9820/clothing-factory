@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import api from '../api';
 
-const API_BASE = 'http://127.0.0.1:8000/api/products';
 
 const Customers = ({ lang }) => {
   const [customers, setCustomers] = useState([]);
@@ -20,7 +19,7 @@ const Customers = ({ lang }) => {
   const fetchCustomers = async () => {
     try {
       setLoading(true);
-      const res = await axios.get(`${API_BASE}/customers/`);
+      const res = await api.get('/api/products/customers/');
       setCustomers(res.data);
     } catch (err) {
       showToast(lang === 'ar' ? 'فشل تحميل البيانات' : 'Failed to load data', 'error');
@@ -73,7 +72,7 @@ const Customers = ({ lang }) => {
 
     try {
       setSaving(true);
-      await axios.post(`${API_BASE}/customers/`, { 
+      await api.post('/api/products/customers/', {
         name: name.trim(), 
         phone: phone.trim() || null 
       });

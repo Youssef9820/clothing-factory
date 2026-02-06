@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import api from '../api';
 import './Blends.css';
 
-const API_BASE = 'http://127.0.0.1:8000/api/products';
+
 
 const Blends = ({ lang }) => {
   const [activeTab, setActiveTab] = useState('recipe');
@@ -39,9 +39,9 @@ const Blends = ({ lang }) => {
       setError(null);
       
       const [typesRes, blendsRes, flavorsRes] = await Promise.all([
-        axios.get(`${API_BASE}/green-coffee/`, { timeout: 10000 }),
-        axios.get(`${API_BASE}/blends-list/`, { timeout: 10000 }),
-        axios.get(`${API_BASE}/flavors/`, { timeout: 10000 })
+        api.get('/api/products/green-coffee/', { timeout: 10000 }),
+        api.get('/api/products/blends-list/', { timeout: 10000 }),
+        api.get('/api/products/flavors/', { timeout: 10000 })
       ]);
       
       setCoffeeTypes(typesRes.data || []);
@@ -94,7 +94,7 @@ const Blends = ({ lang }) => {
     
     try {
       setSaving(true);
-      await axios.post(`${API_BASE}/create-recipe/`, {
+      await api.post('/api/products/create-recipe/', {
         name: recipeName,
         ingredients: recipeIngredients
       }, { timeout: 10000 });
@@ -178,7 +178,7 @@ const Blends = ({ lang }) => {
         }
       });
       
-      const res = await axios.post(`${API_BASE}/produce/`, {
+      const res = await api.post('/api/products/produce/', {
         blend_id: selectedRecipe.id,
         ingredients: formattedIngredients,
         waste_weight: productionWaste

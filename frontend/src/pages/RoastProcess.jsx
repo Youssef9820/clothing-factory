@@ -1,9 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import api from '../api';
 import { useNavigate } from 'react-router-dom';
 import './RoastProcess.css';
 
-const API_BASE = 'http://127.0.0.1:8000/api/products';
 
 const RoastProcess = ({ lang }) => {
   const navigate = useNavigate();
@@ -45,10 +44,10 @@ const RoastProcess = ({ lang }) => {
       setError(null);
       
       const [blended, flavors, recipes, blendNames] = await Promise.all([
-        axios.get(`${API_BASE}/blended-inventory/`, { timeout: 10000 }),
-        axios.get(`${API_BASE}/flavors/`, { timeout: 10000 }),
-        axios.get(`${API_BASE}/roast-recipes/`, { timeout: 10000 }),
-        axios.get(`${API_BASE}/blends-list/`, { timeout: 10000 })
+        api.get('/api/products/blended-inventory/', { timeout: 10000 }),
+        api.get('/api/products/flavors/', { timeout: 10000 }),
+        api.get('/api/products/roast-recipes/', { timeout: 10000 }),
+        api.get('/api/products/blends-list/', { timeout: 10000 })
       ]);
       
       setBlendedStock(blended.data || []);
@@ -106,7 +105,7 @@ const RoastProcess = ({ lang }) => {
     
     try {
       setSaving(true);
-      await axios.post(`${API_BASE}/create-roast-recipe/`, {
+      await api.post('/api/products/create-roast-recipe/', {
         name: recipeName,
         ingredients: recipeIngredients
       }, { timeout: 10000 });
@@ -163,7 +162,7 @@ const RoastProcess = ({ lang }) => {
     
     try {
       setRoasting(true);
-      await axios.post(`${API_BASE}/roast/`, {
+      await api.post('/api/products/roast/', {
         blend_id: selectedRecipe.target_blend_name_id,
         roast_level: roastLevel,
         output_weight: outputWeight,

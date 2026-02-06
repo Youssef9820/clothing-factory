@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import api from '../api';
 import { useParams, useNavigate } from 'react-router-dom';
 import './RoastedDetails.css';
 
-const API_BASE = 'http://127.0.0.1:8000/api/products';
+
 
 const RoastedDetails = ({ lang }) => {
   const { id } = useParams();
@@ -23,8 +23,8 @@ const RoastedDetails = ({ lang }) => {
   const fetchDetails = async () => {
     try {
       setLoading(true);
-      setError(null);
-      const res = await axios.get(`${API_BASE}/roasted-inventory/${id}/`, { timeout: 10000 });
+      setError(null); 
+      const res = await api.get(`/api/products/roasted-inventory/${id}/`, { timeout: 10000 });
       setData(res.data);
     } catch (err) {
       const errorMessage = err.response?.data?.message || 

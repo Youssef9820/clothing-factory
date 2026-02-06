@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import api from '../api';
 import { useNavigate } from 'react-router-dom';
 import './RoastedInventory.css';
 
-const API_BASE = 'http://127.0.0.1:8000/api/products';
+
 
 const RoastedInventory = ({ lang }) => {
   const navigate = useNavigate();
@@ -36,7 +36,7 @@ const RoastedInventory = ({ lang }) => {
       }
       setError(null);
       
-      const res = await axios.get(`${API_BASE}/roasted-inventory/`, { timeout: 10000 });
+      const res = await api.get('/api/products/roasted-inventory/', { timeout: 10000 });
       setStock(res.data || []);
       
       if (isRefresh) {

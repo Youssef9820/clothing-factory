@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import axios from 'axios';
+import api from '../api';
 
 // Toast notification component
 const Toast = ({ message, type, onClose }) => (
@@ -130,8 +130,7 @@ const translations = {
   },
 };
 
-// CORRECT - works in browser
-const API_BASE = 'http://127.0.0.1:8000/api';
+
 
 const App = () => {
   const [lang, setLang] = useState(localStorage.getItem('patria_lang') || 'en');
@@ -179,7 +178,7 @@ const App = () => {
   const fetchData = async () => {
     setLoading(true);
     try {
-      const res = await axios.get(`${API_BASE}/products/green-coffee/`);
+      const res = await api.get('/api/products/green-coffee/');
       setTypes(res.data);
     } catch (err) {
       showToast(t.errorFetchData, 'error');
@@ -235,7 +234,7 @@ const App = () => {
     setFormErrors({});
 
     try {
-      await axios.post(`${API_BASE}/products/green-coffee/`, {
+      await api.post('/api/products/green-coffee/', {
         name: newTypeName.trim(),
       });
       await fetchData();
@@ -258,7 +257,7 @@ const App = () => {
     setFormErrors({});
 
     try {
-      await axios.post(`${API_BASE}/products/batches/`, {
+      await api.post('/api/products/batches/', {
         coffee_type: newBatch.coffee_type,
         date: new Date().toISOString().split('T')[0],
         weight_kg: parseFloat(newBatch.weight_kg),
@@ -301,7 +300,7 @@ const App = () => {
     }
 
     try {
-      await axios.post(`${API_BASE}/products/settle-payment/`, {
+      await api.post('/api/products/settle-payment/', {
         batch_id: settleData.batchId,
         amount: parseFloat(settleData.amount),
       });

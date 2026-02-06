@@ -1,8 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import axios from 'axios';
+import api from '../api';
 import { useNavigate } from 'react-router-dom';
 
-const API_BASE = 'http://127.0.0.1:8000/api/products';
 
 const NewSale = ({ lang }) => {
   const navigate = useNavigate();
@@ -32,11 +31,11 @@ const NewSale = ({ lang }) => {
       try {
         setLoading(true);
         const [cust, green, blend, roast, flavors] = await Promise.all([
-          axios.get(`${API_BASE}/customers/`),
-          axios.get(`${API_BASE}/green-coffee/`),
-          axios.get(`${API_BASE}/blended-inventory/`),
-          axios.get(`${API_BASE}/roasted-inventory/`),
-          axios.get(`${API_BASE}/flavors/`),
+          api.get('/api/products/customers/'),
+          api.get('/api/products/green-coffee/'),
+          api.get('/api/products/blended-inventory/'),
+          api.get('/api/products/roasted-inventory/'),
+          api.get('/api/products/flavors/'),
         ]);
         
         setCustomers(cust.data);
@@ -174,7 +173,7 @@ const NewSale = ({ lang }) => {
 
     try {
       setSaving(true);
-      await axios.post(`${API_BASE}/create-sale/`, {
+      await api.post('/api/products/create-sale/', {
         customer_id: selectedCustomerId,
         date: orderDate,
         items: items,

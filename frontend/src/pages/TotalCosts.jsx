@@ -1,8 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
-import './TotalCosts.css'; // Import the CSS file
+import api from '../api';
+import './TotalCosts.css'; 
 
-const API_BASE = 'http://127.0.0.1:8000/api/products';
 
 const TotalCosts = ({ lang }) => {
   const [data, setData] = useState(null);
@@ -14,7 +13,7 @@ const TotalCosts = ({ lang }) => {
     try {
       setError(null);
       setLoading(true);
-      const response = await axios.get(`${API_BASE}/reports/financial-dashboard/`, {
+      const response = await api.get('/api/products/reports/financial-dashboard/', {
         timeout: 10000,
       });
       setData(response.data);

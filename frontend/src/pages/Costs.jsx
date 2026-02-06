@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import api from '../api';
 
-const API_BASE = 'http://127.0.0.1:8000/api/products';
 
 // Toast Notification Component
 const Toast = ({ message, type, onClose }) => {
@@ -90,7 +89,8 @@ const Costs = ({ lang }) => {
     try {
       setLoading(true);
       // Added query parameter ?type=
-      const response = await axios.get(`${API_BASE}/reports/inventory-costs/?type=${activeSubTab}`);
+      const response = await api.get(`/api/products/reports/inventory-costs/?type=${activeSubTab}`);
+
       setReportData(response.data);
       setPhysicalBalances({});
     } catch (error) {
@@ -111,7 +111,7 @@ const Costs = ({ lang }) => {
       
       // Update the endpoint to be generic if needed, 
       // or pass type to the existing one
-      await axios.post(`${API_BASE}/reports/update-physical/`, {
+      await api.post('/api/products/reports/update-physical/', {
         id: id,
         type: activeSubTab, // Pass type so backend knows which model to update
         physical_balance: parseFloat(value)

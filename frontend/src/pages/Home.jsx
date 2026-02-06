@@ -1,112 +1,416 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import api from '../api'; 
 import { Link } from 'react-router-dom';
-
-const API_BASE = 'http://127.0.0.1:8000/api/products';
 
 const Home = ({ lang }) => {
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [toast, setToast] = useState(null);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const fetchDashboardData = async () => {
+    try {
+      setRefreshing(true);
+      const res = await api.get('/api/products/dashboard-summary/');
+      setStats(res.data);
+      setError(null);
+    } catch (err) {
+      console.error("Dashboard failed to load", err);
+      const errorMsg = err.response?.status === 403 
+        ? (lang === 'ar' ? 'تم رفض الوصول. يرجى تسجيل الدخول مرة أخرى' : 'Access Denied. Please log in again')
+        : err.response?.status === 404
+        ? (lang === 'ar' ? 'لم يتم العثور على البيانات' : 'Data not found')
+        : err.response?.status >= 500
+        ? (lang === 'ar' ? 'خطأ في الخادم. يرجى المحاولة لاحقاً' : 'Server error. Please try again later')
+        : (lang === 'ar' ? 'فشل الاتصال بالخادم' : 'Could not connect to server');
+      
+      setError(errorMsg);
+      showToast(errorMsg, 'error');
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  };
 
   useEffect(() => {
-    axios.get(`${API_BASE}/dashboard-summary/`)
-      .then(res => setStats(res.data))
-      .catch(err => console.error("Dashboard failed to load", err))
-      .finally(() => setLoading(false));
+    fetchDashboardData();
   }, []);
 
-  // SAFETY CHECK: If loading is finished but stats is still null (because of the 404), 
-  // show an error instead of crashing.
-  if (loading) return <div className="p-20 text-center animate-pulse font-black text-[#3E2723]">PATRIA LOADING...</div>;
-  if (!stats) return <div className="p-20 text-center text-red-500 font-bold">Error: Could not connect to Dashboard API. Check urls.py</div>;
+  const showToast = (message, type = 'success') => {
+    setToast({ message, type });
+    setTimeout(() => setToast(null), 4000);
+  };
+
+  const handleRefresh = () => {
+    fetchDashboardData();
+    showToast(lang === 'ar' ? 'جاري تحديث البيانات...' : 'Refreshing data...', 'info');
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen bg-gradient-to-br from-gray-50 to-gray-100">
+        <div className="text-center space-y-6">
+          <div className="relative">
+            <div className="w-24 h-24 border-8 border-gray-200 border-t-[#556B2F] rounded-full animate-spin mx-auto"></div>
+            <div className="absolute inset-0 flex items-center justify-center">
+              <i className="fas fa-coffee text-3xl text-[#3E2723] animate-pulse"></i>
+            </div>
+          </div>
+          <div className="space-y-2">
+            <p className="text-2xl font-black text-[#3E2723] tracking-wider">PATRIA COFFEE</p>
+            <p className="text-sm text-gray-500 uppercase tracking-widest">Loading Dashboard...</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+  
+  if (error || !stats) {
+    return (
+      <div className="flex items-center justify-center min-h-screen bg-gradient-to-br from-red-50 to-red-100 p-4">
+        <div className="max-w-md w-full bg-white rounded-3xl shadow-2xl p-8 border-2 border-red-200">
+          <div className="text-center space-y-6">
+            <div className="bg-red-100 w-20 h-20 rounded-full flex items-center justify-center mx-auto">
+              <i className="fas fa-exclamation-triangle text-4xl text-red-600"></i>
+            </div>
+            <div>
+              <h2 className="text-2xl font-black text-red-700 mb-2">
+                {lang === 'ar' ? 'خطأ في التحميل' : 'Loading Error'}
+              </h2>
+              <p className="text-gray-600">{error || (lang === 'ar' ? 'خطأ غير معروف' : 'Unknown error')}</p>
+            </div>
+            <button
+              onClick={handleRefresh}
+              className="w-full bg-gradient-to-r from-red-600 to-red-700 text-white py-3 px-6 rounded-xl font-bold hover:from-red-700 hover:to-red-800 transition-all transform hover:scale-105 shadow-lg"
+            >
+              <i className="fas fa-redo mr-2"></i>
+              {lang === 'ar' ? 'إعادة المحاولة' : 'Try Again'}
+            </button>
+          </div>
+        </div>
+      </div>
+  );
+  }
 
   return (
-    <div className="space-y-8 animate-fade-in pb-20">
-      {/* 1. WELCOME & QUICK ACTIONS */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-        <div>
-          <h1 className="text-4xl font-black text-[#3E2723]">
-            {lang === 'ar' ? 'أهلاً بك في باتريا كوفي' : 'Welcome to Patria Coffee'}
-          </h1>
-          <p className="text-gray-500 font-medium">{lang === 'ar' ? 'نظرة عامة على أداء عملك اليوم' : 'Overview of your business performance today'}</p>
+    <div className="max-w-7xl mx-auto px-4 py-8 pb-24">
+      {/* Toast Notification */}
+      {toast && (
+        <div className={`fixed top-4 right-4 z-50 px-6 py-4 rounded-2xl shadow-2xl transform transition-all duration-300 ${
+          toast.type === 'success' ? 'bg-green-500' : 
+          toast.type === 'error' ? 'bg-red-500' : 
+          'bg-blue-500'
+        } text-white font-medium flex items-center gap-3 animate-slide-in`}>
+          <i className={`fas ${
+            toast.type === 'success' ? 'fa-check-circle' : 
+            toast.type === 'error' ? 'fa-exclamation-circle' : 
+            'fa-info-circle'
+          } text-xl`}></i>
+          <span>{toast.message}</span>
         </div>
-        <div className="flex gap-3">
-          <Link to="/new-sale" className="bg-[#556B2F] text-white px-6 py-3 rounded-2xl font-bold hover:shadow-lg transition-all flex items-center gap-2">
-            <i className="fa-solid fa-plus"></i> {lang === 'ar' ? 'بيع جديد' : 'New Sale'}
-          </Link>
-          <Link to="/blends" className="bg-[#3E2723] text-white px-6 py-3 rounded-2xl font-bold hover:shadow-lg transition-all flex items-center gap-2">
-            <i className="fa-solid fa-flask"></i> {lang === 'ar' ? 'بدء إنتاج' : 'Produce'}
-          </Link>
-        </div>
-      </div>
+      )}
 
-      {/* 2. TOP STATS CARDS */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <div className="bg-white p-6 rounded-3xl shadow-sm border-2 border-gray-100">
-            <p className="text-xs font-bold text-gray-400 uppercase">{lang === 'ar' ? 'صافي الأرباح' : 'Net Profit'}</p>
-            <p className="text-3xl font-black text-[#556B2F] mt-1">{stats.profit.toFixed(2)} EGP</p>
-        </div>
-        <div className="bg-white p-6 rounded-3xl shadow-sm border-2 border-gray-100">
-            <p className="text-xs font-bold text-gray-400 uppercase">{lang === 'ar' ? 'مديونية العملاء' : 'Customer Debt'}</p>
-            <p className="text-3xl font-black text-blue-600 mt-1">{stats.customer_debt.toFixed(2)} EGP</p>
-        </div>
-        <div className="bg-white p-6 rounded-3xl shadow-sm border-2 border-gray-100 text-red-600">
-            <p className="text-xs font-bold opacity-60 uppercase">{lang === 'ar' ? 'ديون الموردين' : 'Supplier Debt'}</p>
-            <p className="text-3xl font-black mt-1">{stats.supplier_debt.toFixed(2)} EGP</p>
-        </div>
-        <div className="bg-[#3E2723] p-6 rounded-3xl shadow-xl text-white">
-            <p className="text-xs font-bold opacity-60 uppercase">{lang === 'ar' ? 'إجمالي المبيعات' : 'Total Revenue'}</p>
-            <p className="text-3xl font-black mt-1">{stats.revenue.toFixed(2)} EGP</p>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* 3. RECENT SALES TABLE (Wider) */}
-        <div className="lg:col-span-2 bg-white rounded-3xl shadow-xl border overflow-hidden">
-          <div className="p-6 border-b flex justify-between items-center">
-            <h3 className="font-black text-[#3E2723]">{lang === 'ar' ? 'آخر المبيعات' : 'Recent Sales'}</h3>
-            <Link to="/sales-history" className="text-[#556B2F] text-xs font-bold underline">{lang === 'ar' ? 'عرض الكل' : 'View All'}</Link>
+      <div className="space-y-8">
+        {/* Header Section */}
+        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6">
+          <div className="space-y-2">
+            <div className="flex items-center gap-4">
+              <h1 className="text-5xl font-black bg-gradient-to-r from-[#3E2723] to-[#556B2F] bg-clip-text text-transparent">
+                {lang === 'ar' ? 'أهلاً بك' : 'Welcome Back'}
+              </h1>
+              <button
+                onClick={handleRefresh}
+                disabled={refreshing}
+                className="group bg-white hover:bg-gray-50 p-3 rounded-full shadow-md border-2 border-gray-200 hover:border-[#556B2F] transition-all"
+                title={lang === 'ar' ? 'تحديث' : 'Refresh'}
+              >
+                <i className={`fas fa-sync-alt text-gray-600 group-hover:text-[#556B2F] transition-colors ${refreshing ? 'animate-spin' : ''}`}></i>
+              </button>
+            </div>
+            <p className="text-gray-500 font-medium flex items-center gap-2">
+              <i className="fas fa-chart-line text-[#556B2F]"></i>
+              {lang === 'ar' ? 'نظرة عامة على أداء عملك اليوم' : 'Overview of your business performance today'}
+            </p>
+            <p className="text-sm text-gray-400">
+              <i className="far fa-clock mr-2"></i>
+              {new Date().toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-US', { 
+                weekday: 'long', 
+                year: 'numeric', 
+                month: 'long', 
+                day: 'numeric' 
+              })}
+            </p>
           </div>
-          <table className="w-full text-center">
-            <tbody className="divide-y">
-              {stats.recent_sales.map(s => (
-                <tr key={s.id} className="hover:bg-gray-50">
-                  <td className="p-4 text-xs text-gray-400">#{s.id}</td>
-                  <td className="p-4 font-bold text-[#3E2723]">{s.customer_name}</td>
-                  <td className="p-4 font-black">{s.total_amount} EGP</td>
-                  <td className="p-4">
-                    <span className={`px-3 py-1 rounded-full text-[10px] font-black ${s.status === 'paid' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
-                      {s.status}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+
+          {/* Quick Actions */}
+          <div className="flex gap-3">
+            <Link 
+              to="/new-sale" 
+              className="group bg-gradient-to-r from-[#556B2F] to-green-600 text-white px-8 py-4 rounded-2xl font-black hover:from-green-600 hover:to-[#556B2F] shadow-xl hover:shadow-2xl transition-all transform hover:scale-105 flex items-center gap-3"
+            >
+              <i className="fas fa-plus-circle text-xl"></i>
+              <span>{lang === 'ar' ? 'بيع جديد' : 'New Sale'}</span>
+            </Link>
+            <Link 
+              to="/blends" 
+              className="group bg-gradient-to-r from-[#3E2723] to-[#4a312d] text-white px-8 py-4 rounded-2xl font-black hover:from-[#4a312d] hover:to-[#3E2723] shadow-xl hover:shadow-2xl transition-all transform hover:scale-105 flex items-center gap-3"
+            >
+              <i className="fas fa-flask text-xl"></i>
+              <span>{lang === 'ar' ? 'بدء إنتاج' : 'Produce'}</span>
+            </Link>
+          </div>
         </div>
 
-        {/* 4. LOW STOCK ALERTS */}
-        <div className="bg-white rounded-3xl shadow-xl border p-6">
-          <h3 className="font-black text-[#3E2723] mb-6 flex items-center gap-2">
-            <i className="fa-solid fa-triangle-exclamation text-orange-500"></i>
-            {lang === 'ar' ? 'تنبيهات المخزون' : 'Stock Alerts'}
-          </h3>
-          <div className="space-y-4">
-            {stats.low_stock.map((item, i) => (
-              <div key={i} className="flex justify-between items-center p-4 bg-orange-50 rounded-2xl border border-orange-100">
-                <div>
-                  <p className="font-bold text-orange-900">{item.name}</p>
-                  <p className="text-[10px] font-bold text-orange-400 uppercase">{item.type}</p>
+        {/* Stats Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+          {/* Net Profit Card */}
+          <div className="group relative bg-gradient-to-br from-green-500 to-emerald-600 p-8 rounded-3xl shadow-xl hover:shadow-2xl transition-all transform hover:scale-105 overflow-hidden">
+            <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full -mr-16 -mt-16"></div>
+            <div className="absolute bottom-0 left-0 w-24 h-24 bg-white/10 rounded-full -ml-12 -mb-12"></div>
+            <div className="relative">
+              <div className="flex items-center justify-between mb-4">
+                <div className="bg-white/20 p-3 rounded-xl backdrop-blur-sm">
+                  <i className="fas fa-chart-line text-white text-2xl"></i>
                 </div>
-                <p className="font-black text-orange-700">{item.weight} kg</p>
+                <i className="fas fa-arrow-up text-white/50 text-sm"></i>
               </div>
-            ))}
-            {stats.low_stock.length === 0 && (
-                <p className="text-center text-gray-400 text-sm py-10 italic">Excellent! All stock is healthy.</p>
-            )}
+              <p className="text-xs font-bold text-white/80 uppercase tracking-wider mb-2">
+                {lang === 'ar' ? 'صافي الأرباح' : 'Net Profit'}
+              </p>
+              <p className="text-4xl font-black text-white">
+                {stats.profit.toFixed(2)}
+                <span className="text-lg ml-2 font-medium">EGP</span>
+              </p>
+            </div>
+          </div>
+
+          {/* Customer Debt Card */}
+          <div className="group relative bg-gradient-to-br from-blue-500 to-blue-600 p-8 rounded-3xl shadow-xl hover:shadow-2xl transition-all transform hover:scale-105 overflow-hidden">
+            <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full -mr-16 -mt-16"></div>
+            <div className="absolute bottom-0 left-0 w-24 h-24 bg-white/10 rounded-full -ml-12 -mb-12"></div>
+            <div className="relative">
+              <div className="flex items-center justify-between mb-4">
+                <div className="bg-white/20 p-3 rounded-xl backdrop-blur-sm">
+                  <i className="fas fa-users text-white text-2xl"></i>
+                </div>
+                <i className="fas fa-exclamation-circle text-white/50 text-sm"></i>
+              </div>
+              <p className="text-xs font-bold text-white/80 uppercase tracking-wider mb-2">
+                {lang === 'ar' ? 'مديونية العملاء' : 'Customer Debt'}
+              </p>
+              <p className="text-4xl font-black text-white">
+                {stats.customer_debt.toFixed(2)}
+                <span className="text-lg ml-2 font-medium">EGP</span>
+              </p>
+            </div>
+          </div>
+
+          {/* Supplier Debt Card */}
+          <div className="group relative bg-gradient-to-br from-red-500 to-red-600 p-8 rounded-3xl shadow-xl hover:shadow-2xl transition-all transform hover:scale-105 overflow-hidden">
+            <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full -mr-16 -mt-16"></div>
+            <div className="absolute bottom-0 left-0 w-24 h-24 bg-white/10 rounded-full -ml-12 -mb-12"></div>
+            <div className="relative">
+              <div className="flex items-center justify-between mb-4">
+                <div className="bg-white/20 p-3 rounded-xl backdrop-blur-sm">
+                  <i className="fas fa-truck text-white text-2xl"></i>
+                </div>
+                <i className="fas fa-arrow-down text-white/50 text-sm"></i>
+              </div>
+              <p className="text-xs font-bold text-white/80 uppercase tracking-wider mb-2">
+                {lang === 'ar' ? 'ديون الموردين' : 'Supplier Debt'}
+              </p>
+              <p className="text-4xl font-black text-white">
+                {stats.supplier_debt.toFixed(2)}
+                <span className="text-lg ml-2 font-medium">EGP</span>
+              </p>
+            </div>
+          </div>
+
+          {/* Total Revenue Card */}
+          <div className="group relative bg-gradient-to-br from-[#3E2723] to-[#2d1c19] p-8 rounded-3xl shadow-xl hover:shadow-2xl transition-all transform hover:scale-105 overflow-hidden">
+            <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full -mr-16 -mt-16"></div>
+            <div className="absolute bottom-0 left-0 w-24 h-24 bg-white/10 rounded-full -ml-12 -mb-12"></div>
+            <div className="relative">
+              <div className="flex items-center justify-between mb-4">
+                <div className="bg-white/20 p-3 rounded-xl backdrop-blur-sm">
+                  <i className="fas fa-dollar-sign text-white text-2xl"></i>
+                </div>
+                <i className="fas fa-star text-yellow-400 text-sm"></i>
+              </div>
+              <p className="text-xs font-bold text-white/80 uppercase tracking-wider mb-2">
+                {lang === 'ar' ? 'إجمالي المبيعات' : 'Total Revenue'}
+              </p>
+              <p className="text-4xl font-black text-white">
+                {stats.revenue.toFixed(2)}
+                <span className="text-lg ml-2 font-medium">EGP</span>
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+          {/* Recent Sales Table */}
+          <div className="lg:col-span-2 bg-white rounded-3xl shadow-xl border-2 border-gray-100 overflow-hidden hover:shadow-2xl transition-shadow">
+            <div className="p-6 bg-gradient-to-r from-[#3E2723] to-[#4a312d] text-white flex justify-between items-center">
+              <div className="flex items-center gap-3">
+                <i className="fas fa-receipt text-2xl"></i>
+                <div>
+                  <h3 className="font-black text-lg">
+                    {lang === 'ar' ? 'آخر المبيعات' : 'Recent Sales'}
+                  </h3>
+                  <p className="text-xs text-gray-300">
+                    {stats.recent_sales.length} {lang === 'ar' ? 'فاتورة' : 'invoices'}
+                  </p>
+                </div>
+              </div>
+              <Link 
+                to="/sales-history" 
+                className="bg-white/20 hover:bg-white/30 px-6 py-2 rounded-xl text-xs font-bold uppercase tracking-wider backdrop-blur-sm transition-all border border-white/30"
+              >
+                {lang === 'ar' ? 'عرض الكل' : 'View All'}
+                <i className="fas fa-arrow-right ml-2"></i>
+              </Link>
+            </div>
+
+            <div className="overflow-x-auto">
+              {stats.recent_sales.length === 0 ? (
+                <div className="p-12 text-center text-gray-400">
+                  <i className="fas fa-inbox text-6xl mb-4"></i>
+                  <p className="font-bold">
+                    {lang === 'ar' ? 'لا توجد مبيعات حديثة' : 'No recent sales'}
+                  </p>
+                </div>
+              ) : (
+                <table className="w-full">
+                  <thead className="bg-gray-50 border-b-2 border-gray-200">
+                    <tr>
+                      <th className="p-4 text-left text-xs font-black text-gray-500 uppercase">
+                        {lang === 'ar' ? 'رقم' : 'ID'}
+                      </th>
+                      <th className="p-4 text-left text-xs font-black text-gray-500 uppercase">
+                        {lang === 'ar' ? 'العميل' : 'Customer'}
+                      </th>
+                      <th className="p-4 text-right text-xs font-black text-gray-500 uppercase">
+                        {lang === 'ar' ? 'المبلغ' : 'Amount'}
+                      </th>
+                      <th className="p-4 text-center text-xs font-black text-gray-500 uppercase">
+                        {lang === 'ar' ? 'الحالة' : 'Status'}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-200">
+                    {stats.recent_sales.map(sale => (
+                      <tr key={sale.id} className="hover:bg-gray-50 transition-colors group">
+                        <td className="p-4">
+                          <span className="font-black text-gray-400 group-hover:text-[#3E2723] transition-colors">
+                            #{sale.id}
+                          </span>
+                        </td>
+                        <td className="p-4">
+                          <span className="font-bold text-[#3E2723]">{sale.customer_name}</span>
+                        </td>
+                        <td className="p-4 text-right">
+                          <span className="font-black text-lg">{parseFloat(sale.total_amount).toFixed(2)}</span>
+                          <span className="text-xs text-gray-500 ml-1">EGP</span>
+                        </td>
+                        <td className="p-4 text-center">
+                          <span className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-black uppercase ${
+                            sale.status === 'paid' 
+                              ? 'bg-green-100 text-green-700 border-2 border-green-200' 
+                              : sale.status === 'partial'
+                              ? 'bg-blue-100 text-blue-700 border-2 border-blue-200'
+                              : 'bg-red-100 text-red-700 border-2 border-red-200'
+                          }`}>
+                            <i className={`fas ${
+                              sale.status === 'paid' ? 'fa-check-circle' :
+                              sale.status === 'partial' ? 'fa-clock' :
+                              'fa-exclamation-circle'
+                            }`}></i>
+                            {sale.status}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          </div>
+
+          {/* Low Stock Alerts */}
+          <div className="bg-white rounded-3xl shadow-xl border-2 border-gray-100 overflow-hidden hover:shadow-2xl transition-shadow">
+            <div className="p-6 bg-gradient-to-r from-orange-500 to-red-500 text-white">
+              <div className="flex items-center gap-3">
+                <i className="fas fa-triangle-exclamation text-3xl"></i>
+                <div>
+                  <h3 className="font-black text-lg">
+                    {lang === 'ar' ? 'تنبيهات المخزون' : 'Stock Alerts'}
+                  </h3>
+                  <p className="text-xs text-orange-100">
+                    {stats.low_stock.length} {lang === 'ar' ? 'تنبيه' : 'alerts'}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="p-6 space-y-4 max-h-96 overflow-y-auto">
+              {stats.low_stock.length === 0 ? (
+                <div className="text-center py-12">
+                  <div className="bg-green-100 w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <i className="fas fa-check-circle text-4xl text-green-600"></i>
+                  </div>
+                  <p className="font-bold text-green-700 mb-2">
+                    {lang === 'ar' ? 'رائع!' : 'Excellent!'}
+                  </p>
+                  <p className="text-sm text-gray-500">
+                    {lang === 'ar' ? 'جميع المخزونات في حالة جيدة' : 'All stock levels are healthy'}
+                  </p>
+                </div>
+              ) : (
+                stats.low_stock.map((item, i) => (
+                  <div 
+                    key={i} 
+                    className="group flex justify-between items-center p-4 bg-gradient-to-br from-orange-50 to-red-50 rounded-2xl border-2 border-orange-200 hover:border-orange-400 hover:shadow-md transition-all"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="bg-orange-500 text-white w-10 h-10 rounded-full flex items-center justify-center font-black">
+                        <i className="fas fa-box"></i>
+                      </div>
+                      <div>
+                        <p className="font-black text-orange-900">{item.name}</p>
+                        <p className="text-xs font-bold text-orange-500 uppercase tracking-wider">
+                          {item.type}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <p className="font-black text-2xl text-orange-700">{parseFloat(item.weight).toFixed(1)}</p>
+                      <p className="text-xs text-orange-500 font-bold">kg</p>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
           </div>
         </div>
       </div>
+
+      <style>{`
+        @keyframes slide-in {
+          from {
+            transform: translateX(100%);
+            opacity: 0;
+          }
+          to {
+            transform: translateX(0);
+            opacity: 1;
+          }
+        }
+        .animate-slide-in {
+          animation: slide-in 0.3s ease-out;
+        }
+      `}</style>
     </div>
   );
 };

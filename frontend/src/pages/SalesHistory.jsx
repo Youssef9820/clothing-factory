@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import api from '../api';
 
-const API_BASE = 'http://127.0.0.1:8000/api/products';
 
 const SalesHistory = ({ lang }) => {
   const [orders, setOrders] = useState([]);
@@ -21,7 +20,7 @@ const SalesHistory = ({ lang }) => {
   const fetchOrders = async () => {
     try {
       setLoading(true);
-      const res = await axios.get(`${API_BASE}/customers/`);
+      const res = await api.get('/api/products/customers/');
       const allOrders = res.data.flatMap(c => c.orders);
       setOrders(allOrders.sort((a, b) => b.id - a.id));
     } catch (err) {
@@ -58,7 +57,7 @@ const SalesHistory = ({ lang }) => {
 
     try {
       setProcessingPayment(orderId);
-      await axios.post(`${API_BASE}/settle-customer-payment/`, {
+      await api.post('/api/products/settle-customer-payment/', {
         sales_order_id: orderId,
         amount: parseFloat(amount)
       });
