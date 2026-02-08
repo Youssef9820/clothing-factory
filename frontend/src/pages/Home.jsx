@@ -130,7 +130,7 @@ const Home = ({ lang }) => {
             </div>
             <p className="text-gray-500 font-medium flex items-center gap-2">
               <i className="fas fa-chart-line text-[#556B2F]"></i>
-              {lang === 'ar' ? 'نظرة عامة على أداء عملك اليوم' : 'Overview of your business performance today'}
+              {lang === 'ar' ? 'ملخص اليوم' : "Today's Summary"}
             </p>
             <p className="text-sm text-gray-400">
               <i className="far fa-clock mr-2"></i>
