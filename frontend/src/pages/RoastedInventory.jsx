@@ -107,9 +107,9 @@ const RoastedInventory = ({ lang }) => {
   const getFilteredStock = (categoryId) => {
     let filtered = stock.filter(s => s.roast_level === categoryId);
     
-    if (searchTerm.trim()) {
+if (searchTerm.trim()) {
       filtered = filtered.filter(item => 
-        item.blend_name?.toLowerCase().includes(searchTerm.toLowerCase())
+        item.coffee_name?.toLowerCase().includes(searchTerm.toLowerCase())
       );
     }
     
@@ -125,10 +125,10 @@ const RoastedInventory = ({ lang }) => {
       filtered = filtered.filter(item => item.roast_level === selectedCategory);
     }
     
-    // Apply search filter
+// Apply search filter
     if (searchTerm.trim()) {
       filtered = filtered.filter(item => 
-        item.blend_name?.toLowerCase().includes(searchTerm.toLowerCase())
+        item.coffee_name?.toLowerCase().includes(searchTerm.toLowerCase())
       );
     }
     
@@ -479,9 +479,9 @@ const RoastedInventory = ({ lang }) => {
                                   <div className={`w-10 h-10 rounded-xl ${cat.bg} flex items-center justify-center`}>
                                     <i className={`fa-solid fa-mug-hot ${cat.iconColor}`}></i>
                                   </div>
-                                  <div>
+<div>
                                     <p className="font-black text-[#3E2723] text-base">
-                                      {item.blend_name}
+                                      {item.coffee_name}
                                     </p>
                                     <p className="text-xs font-semibold text-gray-500">
                                       {cat.name}

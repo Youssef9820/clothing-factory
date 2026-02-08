@@ -2,11 +2,12 @@ import React, { useState, useEffect } from 'react';
 import api from '../api';
 import './Blends.css';
 
-
-
 const Blends = ({ lang }) => {
   const [activeTab, setActiveTab] = useState('recipe');
-  const [coffeeTypes, setCoffeeTypes] = useState([]);
+  
+  // Data Lists
+  const [coffeeTypes, setCoffeeTypes] = useState([]); // Green Coffee (Used for ID lookup)
+  const [roastedStock, setRoastedStock] = useState([]); // Roasted Inventory (Display list)
   const [savedRecipes, setSavedRecipes] = useState([]);
   const [flavors, setFlavors] = useState([]);
   
@@ -21,7 +22,7 @@ const Blends = ({ lang }) => {
 
   // Recipe Form State
   const [recipeName, setRecipeName] = useState("");
-  const [recipeIngredients, setRecipeIngredients] = useState([{ type: 'coffee', coffee_type: "", flavor_type: "", weight: "" }]);
+  const [recipeIngredients, setRecipeIngredients] = useState([{ type: 'coffee', coffee_type: "", roast_level: "", flavor_type: "", weight: "" }]);
   const [recipeErrors, setRecipeErrors] = useState({});
 
   // Production State
@@ -38,13 +39,15 @@ const Blends = ({ lang }) => {
       setLoading(true);
       setError(null);
       
-      const [typesRes, blendsRes, flavorsRes] = await Promise.all([
+      const [greenRes, roastedRes, blendsRes, flavorsRes] = await Promise.all([
         api.get('/api/products/green-coffee/', { timeout: 10000 }),
+        api.get('/api/products/roasted-inventory/', { timeout: 10000 }), 
         api.get('/api/products/blends-list/', { timeout: 10000 }),
         api.get('/api/products/flavors/', { timeout: 10000 })
       ]);
       
-      setCoffeeTypes(typesRes.data || []);
+      setCoffeeTypes(greenRes.data || []);
+      setRoastedStock(roastedRes.data || []);
       setSavedRecipes(blendsRes.data || []);
       setFlavors(flavorsRes.data || []);
     } catch (err) {
@@ -72,8 +75,10 @@ const Blends = ({ lang }) => {
     }
     
     recipeIngredients.forEach((ing, idx) => {
-      if (ing.type === 'coffee' && !ing.coffee_type) {
-        errors[`ingredient_${idx}`] = lang === 'ar' ? 'اختر نوع البن' : 'Select coffee type';
+      if (ing.type === 'coffee') {
+        if (!ing.coffee_type) {
+          errors[`ingredient_${idx}`] = lang === 'ar' ? 'اختر البن المحمص' : 'Select roasted coffee';
+        }
       }
       if (ing.type === 'flavor' && !ing.flavor_type) {
         errors[`ingredient_${idx}`] = lang === 'ar' ? 'اختر النكهة' : 'Select flavor';
@@ -89,22 +94,30 @@ const Blends = ({ lang }) => {
 
   const handleSaveRecipe = async () => {
     if (!validateRecipe()) {
+      showNotification('error', lang === 'ar' ? 'الرجاء تعبئة الحقول المطلوبة' : 'Please fill required fields');
       return;
     }
     
     try {
       setSaving(true);
-      await api.post('/api/products/create-recipe/', {
+      const payload = {
         name: recipeName,
-        ingredients: recipeIngredients
-      }, { timeout: 10000 });
+        ingredients: recipeIngredients.map(ing => ({
+          type: ing.type,
+          coffee_type: ing.type === 'coffee' ? ing.coffee_type : null,
+          roast_level: ing.type === 'coffee' ? ing.roast_level : null,
+          flavor_type: ing.type === 'flavor' ? ing.flavor_type : null,
+          weight: ing.weight
+        }))
+      };
+
+      await api.post('/api/products/create-recipe/', payload, { timeout: 10000 });
       
-      // Success notification
       showNotification('success', lang === 'ar' ? 'تم حفظ الوصفة بنجاح!' : 'Recipe saved successfully!');
       
       // Reset form
       setRecipeName("");
-      setRecipeIngredients([{ type: 'coffee', coffee_type: "", flavor_type: "", weight: "" }]);
+      setRecipeIngredients([{ type: 'coffee', coffee_type: "", roast_level: "", flavor_type: "", weight: "" }]);
       setRecipeErrors({});
       
       // Refresh data
@@ -121,32 +134,31 @@ const Blends = ({ lang }) => {
   const handleProduction = async () => {
     if (!selectedRecipe || prodIngredients.length === 0) return;
     
-    // Check for unselected items
-    if (prodIngredients.some(ing => !ing.coffee_type_name)) {
+    if (prodIngredients.some(ing => !ing.id)) { 
       showNotification('error', lang === 'ar' ? 'الرجاء اختيار جميع المكونات' : 'Please select all ingredients');
       return;
     }
-    
+
     // Check for stock issues with detailed validation
     const stockIssues = [];
     
-    prodIngredients.forEach((ing, idx) => {
+    prodIngredients.forEach((ing) => {
       const isFlavor = ing.type === 'flavor';
-      const type = isFlavor 
-        ? flavors.find(f => f.id === parseInt(ing.flavor_type))
-        : coffeeTypes.find(t => t.id === parseInt(ing.coffee_type));
-      
-      if (!type) {
-        stockIssues.push(`${ing.coffee_type_name}: ${lang === 'ar' ? 'غير موجود' : 'not found'}`);
+      const item = isFlavor 
+        ? flavors.find(f => f.id === parseInt(ing.id))
+        : roastedStock.find(r => r.id === parseInt(ing.id));
+
+      if (!item) {
+        stockIssues.push(`${ing.name}: ${lang === 'ar' ? 'غير موجود' : 'not found'}`);
         return;
       }
       
-      const available = parseFloat(type.total_weight || type.stock || 0);
+      const available = parseFloat(item.total_weight || 0);
       const requested = parseFloat(ing.weight || 0);
       
       if (requested > available) {
         stockIssues.push(
-          `${ing.coffee_type_name}: ${lang === 'ar' ? 'مطلوب' : 'requested'} ${requested}kg, ${lang === 'ar' ? 'متوفر' : 'available'} ${available.toFixed(2)}kg`
+          `${ing.name}: ${lang === 'ar' ? 'مطلوب' : 'requested'} ${requested}kg, ${lang === 'ar' ? 'متوفر' : 'available'} ${available.toFixed(2)}kg`
         );
       }
     });
@@ -161,22 +173,11 @@ const Blends = ({ lang }) => {
     try {
       setProducing(true);
       
-      // Format ingredients properly for backend
-      const formattedIngredients = prodIngredients.map(ing => {
-        if (ing.type === 'flavor') {
-          return {
-            type: 'flavor',
-            flavor_type: ing.flavor_type,
-            weight: ing.weight
-          };
-        } else {
-          return {
-            type: 'coffee',
-            coffee_type: ing.coffee_type,
-            weight: ing.weight
-          };
-        }
-      });
+      const formattedIngredients = prodIngredients.map(ing => ({
+        type: ing.type,
+        id: ing.id,
+        weight: ing.weight
+      }));
       
       const res = await api.post('/api/products/produce/', {
         blend_id: selectedRecipe.id,
@@ -206,53 +207,67 @@ const Blends = ({ lang }) => {
 
   const showNotification = (type, message) => {
     setNotification({ type, message });
-    // Auto-hide after 5 seconds
-    setTimeout(() => {
-      setNotification(null);
-    }, 5000);
+    setTimeout(() => setNotification(null), 5000);
   };
 
-  const updateProdWeight = (idx, newWeight) => {
+  // Helper: Get unique key for the dropdown logic
+  const handleRecipeItemChange = (idx, uniqueKey) => {
+    const newIng = [...recipeIngredients];
+    
+    const selectedRoastedItem = roastedStock.find(r => r.id === parseInt(uniqueKey));
+    
+    if (selectedRoastedItem) {
+      const greenItem = coffeeTypes.find(c => c.name === selectedRoastedItem.coffee_name);
+      
+      if (greenItem) {
+        newIng[idx].coffee_type = greenItem.id;
+        newIng[idx].roast_level = selectedRoastedItem.roast_level;
+      }
+    }
+    setRecipeIngredients(newIng);
+    
+    // Clear error
+    const { [`ingredient_${idx}`]: _, ...rest } = recipeErrors;
+    setRecipeErrors(rest);
+  };
+
+  const updateProdWeight = (idx, val) => {
     const updated = [...prodIngredients];
-    updated[idx].weight = newWeight;
+    updated[idx].weight = val;
     setProdIngredients(updated);
   };
-
+  
   const removeProdIngredient = (idx) => {
     setProdIngredients(prodIngredients.filter((_, i) => i !== idx));
   };
 
   const addProdIngredient = () => {
-    setProdIngredients([...prodIngredients, { 
-      type: 'coffee',
-      coffee_type: "", 
-      flavor_type: "",
-      coffee_type_name: "", 
-      weight: "" 
-    }]);
+    setProdIngredients([...prodIngredients, { type: 'coffee', id: "", name: "", weight: "", stock: 0 }]);
   };
 
-  const updateProdIngredientType = (idx, newType) => {
+  const updateProdIngredientType = (idx, type) => {
     const updated = [...prodIngredients];
-    updated[idx].type = newType;
-    updated[idx].coffee_type = "";
-    updated[idx].flavor_type = "";
-    updated[idx].coffee_type_name = "";
+    updated[idx].type = type;
+    updated[idx].id = "";
+    updated[idx].name = "";
+    updated[idx].stock = 0;
     setProdIngredients(updated);
   };
 
-  const updateProdIngredientItem = (idx, itemId) => {
+  const updateProdIngredientItem = (idx, id) => {
     const updated = [...prodIngredients];
-    const currentType = updated[idx].type || 'coffee';
+    const type = updated[idx].type;
     
-    if (currentType === 'flavor') {
-      updated[idx].flavor_type = itemId;
-      const selectedFlavor = flavors.find(f => f.id === parseInt(itemId));
-      updated[idx].coffee_type_name = selectedFlavor ? selectedFlavor.name : "";
+    if (type === 'flavor') {
+      const f = flavors.find(x => x.id === parseInt(id));
+      updated[idx].id = id;
+      updated[idx].name = f ? f.name : "";
+      updated[idx].stock = f ? parseFloat(f.total_weight) : 0;
     } else {
-      updated[idx].coffee_type = itemId;
-      const selectedType = coffeeTypes.find(t => t.id === parseInt(itemId));
-      updated[idx].coffee_type_name = selectedType ? selectedType.name : "";
+      const r = roastedStock.find(x => x.id === parseInt(id));
+      updated[idx].id = id;
+      updated[idx].name = r ? `${r.coffee_name} - ${r.roast_level}` : "";
+      updated[idx].stock = r ? parseFloat(r.total_weight) : 0;
     }
     setProdIngredients(updated);
   };
@@ -469,10 +484,11 @@ const Blends = ({ lang }) => {
                       className="w-32 border-2 border-gray-200 p-3 rounded-xl text-xs font-black bg-white hover:border-[#556B2F] transition-all cursor-pointer"
                       value={ing.type || 'coffee'}
                       onChange={(e) => {
-                        let newIng = [...recipeIngredients];
+                        const newIng = [...recipeIngredients];
                         newIng[idx].type = e.target.value;
                         newIng[idx].coffee_type = "";
                         newIng[idx].flavor_type = "";
+                        newIng[idx].roast_level = "";
                         setRecipeIngredients(newIng);
                       }}
                     >
@@ -485,32 +501,52 @@ const Blends = ({ lang }) => {
                     </select>
 
                     {/* Item Selector */}
-                    <select 
-                      className={`flex-1 border-2 p-3 rounded-xl font-semibold bg-white transition-all cursor-pointer ${
-                        recipeErrors[`ingredient_${idx}`]
-                          ? 'border-red-500'
-                          : 'border-gray-200 hover:border-[#556B2F]'
-                      }`}
-                      value={ing.type === 'flavor' ? ing.flavor_type : ing.coffee_type}
-                      onChange={(e) => {
-                        let newIng = [...recipeIngredients];
-                        if (ing.type === 'flavor') newIng[idx].flavor_type = e.target.value;
-                        else newIng[idx].coffee_type = e.target.value;
-                        setRecipeIngredients(newIng);
-                        
-                        // Clear error
-                        const { [`ingredient_${idx}`]: _, ...rest } = recipeErrors;
-                        setRecipeErrors(rest);
-                      }}
-                    >
-                      <option value="">
-                        -- {lang === 'ar' ? 'اختر الصنف' : 'Select Item'} --
-                      </option>
-                      {ing.type === 'flavor' 
-                        ? flavors.map(f => <option key={f.id} value={f.id}>{f.name}</option>)
-                        : coffeeTypes.map(t => <option key={t.id} value={t.id}>{t.name}</option>)
-                      }
-                    </select>
+                    {ing.type === 'flavor' ? (
+                      <select 
+                        className={`flex-1 border-2 p-3 rounded-xl font-semibold bg-white transition-all cursor-pointer ${
+                          recipeErrors[`ingredient_${idx}`]
+                            ? 'border-red-500'
+                            : 'border-gray-200 hover:border-[#556B2F]'
+                        }`}
+                        value={ing.flavor_type}
+                        onChange={(e) => {
+                          const newIng = [...recipeIngredients];
+                          newIng[idx].flavor_type = e.target.value;
+                          setRecipeIngredients(newIng);
+                          
+                          // Clear error
+                          const { [`ingredient_${idx}`]: _, ...rest } = recipeErrors;
+                          setRecipeErrors(rest);
+                        }}
+                      >
+                        <option value="">
+                          -- {lang === 'ar' ? 'اختر النكهة' : 'Select Flavor'} --
+                        </option>
+                        {flavors.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
+                      </select>
+                    ) : (
+                      <select 
+                        className={`flex-1 border-2 p-3 rounded-xl font-semibold bg-white transition-all cursor-pointer text-[#3E2723] ${
+                          recipeErrors[`ingredient_${idx}`]
+                            ? 'border-red-500'
+                            : 'border-gray-200 hover:border-[#556B2F]'
+                        }`}
+                        value={roastedStock.find(r => 
+                          r.coffee_name === coffeeTypes.find(c => c.id === ing.coffee_type)?.name && 
+                          r.roast_level === ing.roast_level
+                        )?.id || ""}
+                        onChange={(e) => handleRecipeItemChange(idx, e.target.value)}
+                      >
+                        <option value="">
+                          -- {lang === 'ar' ? 'اختر البن المحمص' : 'Select Roasted Coffee'} --
+                        </option>
+                        {roastedStock.map(r => (
+                          <option key={r.id} value={r.id}>
+                            {r.coffee_name} - {r.roast_level}
+                          </option>
+                        ))}
+                      </select>
+                    )}
 
                     {/* Weight Input */}
                     <div className="relative">
@@ -524,7 +560,7 @@ const Blends = ({ lang }) => {
                         }`}
                         value={ing.weight}
                         onChange={(e) => {
-                          let newIng = [...recipeIngredients];
+                          const newIng = [...recipeIngredients];
                           newIng[idx].weight = e.target.value;
                           setRecipeIngredients(newIng);
                           
@@ -555,7 +591,7 @@ const Blends = ({ lang }) => {
             </div>
 
             <button 
-              onClick={() => setRecipeIngredients([...recipeIngredients, { type: 'coffee', coffee_type: "", flavor_type: "", weight: "" }])} 
+              onClick={() => setRecipeIngredients([...recipeIngredients, { type: 'coffee', coffee_type: "", roast_level: "", flavor_type: "", weight: "" }])} 
               className="mt-4 text-[#556B2F] hover:text-[#6B8E23] font-bold flex items-center gap-2 bg-[#556B2F]/5 hover:bg-[#556B2F]/10 px-4 py-2 rounded-xl transition-all duration-300"
             >
               <i className="fa-solid fa-circle-plus text-xl"></i> 
@@ -594,15 +630,42 @@ const Blends = ({ lang }) => {
                 const recipe = savedRecipes.find(r => r.id === parseInt(e.target.value));
                 setSelectedRecipe(recipe);
                 if (recipe) {
-                  // Only load the recipe's ingredients, don't add a new empty one
-                  setProdIngredients(recipe.ingredients.map(ing => ({
-                    coffee_type: ing.coffee_type,
-                    coffee_type_name: ing.coffee_type_name,
-                    weight: ing.standard_weight_kg,
-                    type: 'coffee' // Default type for existing recipe ingredients
-                  })));
+                  console.log('Selected recipe:', recipe);
+                  const resolved = recipe.ingredients.map(ing => {
+                    console.log('Processing ingredient:', ing);
+                    if (ing.type === 'flavor') {
+                      const f = flavors.find(x => x.id === ing.flavor_type);
+                      return { 
+                        type: 'flavor', 
+                        id: String(ing.flavor_type), 
+                        name: f ? f.name : 'Unknown', 
+                        weight: String(ing.standard_weight_kg || ing.weight), 
+                        stock: f ? parseFloat(f.total_weight || 0) : 0 
+                      };
+                    } else {
+                      // Find the green coffee name first
+                      const greenCoffee = coffeeTypes.find(c => c.id === ing.coffee_type);
+                      console.log('Green coffee found:', greenCoffee);
+                      
+                      // Then find the matching roasted item
+                      const rItem = roastedStock.find(r => 
+                        r.coffee_name === greenCoffee?.name && 
+                        r.roast_level === ing.roast_level
+                      );
+                      console.log('Roasted item found:', rItem);
+                      
+                      return {
+                        type: 'coffee',
+                        id: rItem ? String(rItem.id) : '',
+                        name: `${greenCoffee?.name || 'Unknown'} - ${ing.roast_level}`,
+                        weight: String(ing.standard_weight_kg || ing.weight),
+                        stock: rItem ? parseFloat(rItem.total_weight || 0) : 0
+                      };
+                    }
+                  });
+                  console.log('Resolved ingredients:', resolved);
+                  setProdIngredients(resolved);
                 } else {
-                  // Clear ingredients if no recipe selected
                   setProdIngredients([]);
                 }
               }}
@@ -637,50 +700,54 @@ const Blends = ({ lang }) => {
               
               {/* EDITABLE INGREDIENTS LIST */}
               <div className="space-y-3 mb-6">
-                {prodIngredients.map((ing, i) => {
-                  // Handle both coffee types and flavors
-                  const isFlavor = ing.type === 'flavor';
-                  const type = isFlavor 
-                    ? flavors.find(f => f.id === parseInt(ing.flavor_type))
-                    : coffeeTypes.find(t => t.id === parseInt(ing.coffee_type));
-                  
-                  const available = type ? parseFloat(type.total_weight || type.stock || 0) : 0;
-                  const currentPrice = (type && available > 0) 
-                    ? (parseFloat(type.total_value || type.cost || 0) / available).toFixed(2) 
-                    : "0.00";
-                  
-                  // Only show stock warning if item is selected AND weight exceeds stock
-                  const isOverStock = ing.coffee_type_name && parseFloat(ing.weight || 0) > available;
+                {prodIngredients.length === 0 ? (
+                  <div className="text-center py-8 text-gray-400">
+                    <p className="text-sm font-semibold">
+                      {lang === 'ar' ? 'لا توجد مكونات محملة' : 'No ingredients loaded'}
+                    </p>
+                  </div>
+                ) : (
+                  prodIngredients.map((ing, i) => {
+                    const isLow = ing.id && parseFloat(ing.weight || 0) > ing.stock;
+                    
+                    // Get cost per kg
+                    const isFlavor = ing.type === 'flavor';
+                    const item = isFlavor 
+                      ? flavors.find(f => f.id === parseInt(ing.id))
+                      : roastedStock.find(r => r.id === parseInt(ing.id));
+                    
+                    const totalWeight = item ? parseFloat(item.total_weight || 0) : 0;
+                    const totalValue = item ? parseFloat(item.total_value || 0) : 0;
+                    const costPerKg = totalWeight > 0 ? (totalValue / totalWeight).toFixed(2) : "0.00";
 
-                  return (
-                    <div 
-                      key={i} 
-                      className={`flex gap-3 items-center p-4 rounded-2xl shadow-sm border-2 transition-all duration-300 ${
-                        isOverStock 
-                          ? 'border-red-500 bg-red-50 shake' 
-                          : 'border-gray-100 bg-white hover:border-[#556B2F]/30 hover:shadow-md'
-                      }`}
-                    >
-                      {/* Coffee Type Selector or Name Display */}
-                      {!ing.coffee_type_name ? (
-                        // Show type + item selector for new items
-                        <>
-                          <select 
-                            className="w-32 border-2 border-blue-300 p-3 rounded-xl text-xs font-black bg-blue-50 hover:border-blue-500 transition-all cursor-pointer"
-                            value={ing.type || 'coffee'}
-                            onChange={(e) => updateProdIngredientType(i, e.target.value)}
-                          >
-                            <option value="coffee">
-                              {lang === 'ar' ? '☕ بن' : '☕ Bean'}
-                            </option>
-                            <option value="flavor">
-                              {lang === 'ar' ? '🌸 نكهة' : '🌸 Flavor'}
-                            </option>
-                          </select>
+                    return (
+                      <div 
+                        key={i} 
+                        className={`flex gap-3 items-center p-4 rounded-2xl shadow-sm border-2 transition-all duration-300 ${
+                          isLow 
+                            ? 'border-red-500 bg-red-50 shake' 
+                            : 'border-gray-100 bg-white hover:border-[#556B2F]/30 hover:shadow-md'
+                        }`}
+                      >
+                        {/* Type Selector - Always visible */}
+                        <select 
+                          className="w-32 border-2 border-gray-200 p-3 rounded-xl text-xs font-black bg-white hover:border-[#556B2F] transition-all cursor-pointer"
+                          value={ing.type || 'coffee'}
+                          onChange={(e) => updateProdIngredientType(i, e.target.value)}
+                        >
+                          <option value="coffee">
+                            {lang === 'ar' ? '☕ محمص' : '☕ Roasted'}
+                          </option>
+                          <option value="flavor">
+                            {lang === 'ar' ? '🌸 نكهة' : '🌸 Flavor'}
+                          </option>
+                        </select>
 
+                        {/* Item Selector with Cost/Stock - Always visible */}
+                        <div className="flex-1">
                           <select
-                            className="flex-1 border-2 border-blue-300 p-3 rounded-xl font-bold bg-blue-50 hover:border-blue-500 focus:border-blue-500 transition-all cursor-pointer text-[#3E2723]"
-                            value={ing.type === 'flavor' ? ing.flavor_type : ing.coffee_type}
+                            className="w-full border-2 border-gray-200 p-3 rounded-xl font-bold bg-white hover:border-[#556B2F] focus:border-[#556B2F] transition-all cursor-pointer text-[#3E2723]"
+                            value={ing.id || ""}
                             onChange={(e) => updateProdIngredientItem(i, e.target.value)}
                           >
                             <option value="">
@@ -688,41 +755,41 @@ const Blends = ({ lang }) => {
                             </option>
                             {ing.type === 'flavor' 
                               ? flavors.map(f => <option key={f.id} value={f.id}>{f.name}</option>)
-                              : coffeeTypes.map(t => <option key={t.id} value={t.id}>{t.name}</option>)
+                              : roastedStock.map(r => (
+                                  <option key={r.id} value={r.id}>
+                                    {r.coffee_name} - {r.roast_level}
+                                  </option>
+                                ))
                             }
                           </select>
-                        </>
-                      ) : (
-                        // Show name for existing items
-                        <div className="flex-1 flex flex-col px-2">
-                          <span className="font-black text-base text-[#3E2723]">
-                            {ing.coffee_type_name}
-                          </span>
-                          <div className="flex justify-between text-[11px] font-bold mt-1">
-                            <span className="text-gray-500">
-                              {lang === 'ar' ? 'التكلفة: ' : 'Cost: '}
-                              <span className="text-[#3E2723]">{currentPrice} EGP/kg</span>
-                            </span>
-                            <span className={isOverStock ? 'text-red-600 animate-pulse' : 'text-[#556B2F]'}>
-                              {lang === 'ar' ? 'المتوفر: ' : 'Stock: '} 
-                              <span className="font-black">{available.toFixed(2)} kg</span>
-                            </span>
-                          </div>
+                          
+                          {/* Cost and Stock info - Show when item is selected */}
+                          {ing.id && (
+                            <div className="flex justify-between text-[11px] font-bold mt-2 px-1">
+                              <span className="text-gray-600">
+                                {lang === 'ar' ? 'التكلفة: ' : 'Cost: '}
+                                <span className="text-[#3E2723] font-black">{costPerKg} EGP/kg</span>
+                              </span>
+                              <span className={isLow ? 'text-red-600 animate-pulse' : 'text-[#556B2F]'}>
+                                {lang === 'ar' ? 'المتوفر: ' : 'Stock: '} 
+                                <span className="font-black">{ing.stock.toFixed(2)} kg</span>
+                              </span>
+                            </div>
+                          )}
                         </div>
-                      )}
 
                       <div className="relative">
                         <input 
                           type="number" 
                           value={ing.weight}
                           className={`w-28 border-2 p-3 rounded-xl text-center font-black text-lg transition-all duration-300 ${
-                            isOverStock 
+                            isLow 
                               ? 'border-red-600 bg-red-50 text-red-600' 
                               : 'border-gray-200 hover:border-[#556B2F] text-[#556B2F] bg-white'
                           }`}
                           onChange={(e) => updateProdWeight(i, e.target.value)}
                         />
-                        {isOverStock && (
+                        {isLow && (
                           <div className="absolute -top-10 right-0 bg-red-600 text-white text-[9px] font-bold px-3 py-1 rounded-lg animate-bounce shadow-lg whitespace-nowrap">
                             {lang === 'ar' ? '⚠️ رصيد غير كافٍ' : '⚠️ Low Stock'}
                           </div>
@@ -737,7 +804,8 @@ const Blends = ({ lang }) => {
                       </button>
                     </div>
                   );
-                })}
+                })
+              )}
               </div>
 
               {/* PRODUCTION CALCULATOR */}
@@ -768,12 +836,12 @@ const Blends = ({ lang }) => {
 
                     const totalRawCost = prodIngredients.reduce((sum, ing) => {
                       const isFlavor = ing.type === 'flavor';
-                      const type = isFlavor 
-                        ? flavors.find(f => f.id === parseInt(ing.flavor_type))
-                        : coffeeTypes.find(t => t.id === parseInt(ing.coffee_type));
+                      const item = isFlavor 
+                        ? flavors.find(f => f.id === parseInt(ing.id))
+                        : roastedStock.find(r => r.id === parseInt(ing.id));
                       
-                      const totalWeight = type ? parseFloat(type.total_weight || type.stock || 0) : 0;
-                      const totalValue = type ? parseFloat(type.total_value || type.cost || 0) : 0;
+                      const totalWeight = item ? parseFloat(item.total_weight || 0) : 0;
+                      const totalValue = item ? parseFloat(item.total_value || 0) : 0;
                       const avgPrice = totalWeight > 0 ? (totalValue / totalWeight) : 0;
                       
                       return sum + (avgPrice * parseFloat(ing.weight || 0));
@@ -812,16 +880,9 @@ const Blends = ({ lang }) => {
               <button 
                 onClick={handleProduction} 
                 disabled={producing || prodIngredients.some(ing => {
-                  // Only validate stock if item is actually selected
-                  if (!ing.coffee_type_name) return false;
-                  
-                  const isFlavor = ing.type === 'flavor';
-                  const type = isFlavor 
-                    ? flavors.find(f => f.id === parseInt(ing.flavor_type))
-                    : coffeeTypes.find(t => t.id === parseInt(ing.coffee_type));
-                  const available = type ? parseFloat(type.total_weight || type.stock || 0) : 0;
-                  return parseFloat(ing.weight || 0) > available;
-                }) || prodIngredients.length === 0 || prodIngredients.some(ing => !ing.coffee_type_name)}
+                  if (!ing.id) return false;
+                  return parseFloat(ing.weight || 0) > ing.stock;
+                }) || prodIngredients.length === 0 || prodIngredients.some(ing => !ing.id)}
                 className="w-full mt-6 bg-gradient-to-r from-[#3E2723] to-[#4E342E] hover:from-[#4E342E] hover:to-[#3E2723] text-white py-6 rounded-2xl font-black text-xl shadow-2xl hover:shadow-3xl transform hover:scale-105 transition-all duration-300 disabled:bg-gray-400 disabled:cursor-not-allowed disabled:transform-none disabled:from-gray-400 disabled:to-gray-500 flex items-center justify-center gap-3"
               >
                 {producing ? (
@@ -829,19 +890,12 @@ const Blends = ({ lang }) => {
                     <div className="w-6 h-6 border-3 border-white border-t-transparent rounded-full animate-spin"></div>
                     <span>{lang === 'ar' ? 'جاري الإنتاج...' : 'Processing...'}</span>
                   </>
-                ) : prodIngredients.some(ing => !ing.coffee_type_name) ? (
+                ) : prodIngredients.some(ing => !ing.id) ? (
                   <>
                     <i className="fa-solid fa-hand-point-up"></i>
                     {lang === 'ar' ? 'الرجاء اختيار جميع المكونات' : 'Please Select All Items'}
                   </>
-                ) : prodIngredients.some(ing => {
-                  const isFlavor = ing.type === 'flavor';
-                  const type = isFlavor 
-                    ? flavors.find(f => f.id === parseInt(ing.flavor_type))
-                    : coffeeTypes.find(t => t.id === parseInt(ing.coffee_type));
-                  const available = type ? parseFloat(type.total_weight || type.stock || 0) : 0;
-                  return parseFloat(ing.weight || 0) > available;
-                }) ? (
+                ) : prodIngredients.some(ing => parseFloat(ing.weight || 0) > ing.stock) ? (
                   <>
                     <i className="fa-solid fa-triangle-exclamation"></i>
                     {lang === 'ar' ? 'عذراً.. الرصيد لا يكفي' : 'Error: Insufficient Stock'}

@@ -75,23 +75,44 @@ const Costs = ({ lang }) => {
   const [sortConfig, setSortConfig] = useState({ key: null, direction: 'asc' });
   const [confirmModal, setConfirmModal] = useState({ isOpen: false, itemId: null, value: null });
   const [searchQuery, setSearchQuery] = useState('');
+  const [groupBy, setGroupBy] = useState('category'); // Default to 'category' for total view
+
   const showToast = (message, type = 'success') => {
-  setToast({ message, type });
-};
-
-  useEffect(() => {
-    fetchReport();
-  }, []);
-
-  // ... inside Costs component ...
+    setToast({ message, type });
+  };
 
   const fetchReport = async () => {
     try {
       setLoading(true);
-      // Added query parameter ?type=
-      const response = await api.get(`/api/products/reports/inventory-costs/?type=${activeSubTab}`);
+      
+      if (activeSubTab === 'total') {
+        // Fetch ALL categories in parallel
+        const [green, blended, light, medium, dark, specialty, flavor] = await Promise.all([
+          api.get('/api/products/reports/inventory-costs/?type=green'),
+          api.get('/api/products/reports/inventory-costs/?type=blended'),
+          api.get('/api/products/reports/inventory-costs/?type=light'),
+          api.get('/api/products/reports/inventory-costs/?type=medium'),
+          api.get('/api/products/reports/inventory-costs/?type=dark'),
+          api.get('/api/products/reports/inventory-costs/?type=specialty'),
+          api.get('/api/products/reports/inventory-costs/?type=flavor'),
+        ]);
 
-      setReportData(response.data);
+        // Tag them with a 'category' field and unique composite key for grouping
+        const combined = [
+          ...green.data.map((i, idx) => ({...i, category: 'Green Coffee', uniqueKey: `green-${i.id}-${idx}`})),
+          ...blended.data.map((i, idx) => ({...i, category: 'Blended', uniqueKey: `blended-${i.id}-${idx}`})),
+          ...light.data.map((i, idx) => ({...i, category: 'Roasted - Light', uniqueKey: `light-${i.id}-${idx}`})),
+          ...medium.data.map((i, idx) => ({...i, category: 'Roasted - Medium', uniqueKey: `medium-${i.id}-${idx}`})),
+          ...dark.data.map((i, idx) => ({...i, category: 'Roasted - Dark', uniqueKey: `dark-${i.id}-${idx}`})),
+          ...specialty.data.map((i, idx) => ({...i, category: 'Roasted - Specialty', uniqueKey: `specialty-${i.id}-${idx}`})),
+          ...flavor.data.map((i, idx) => ({...i, category: 'Flavors', uniqueKey: `flavor-${i.id}-${idx}`})),
+        ];
+        setReportData(combined);
+      } else {
+        // Normal single fetch
+        const response = await api.get(`/api/products/reports/inventory-costs/?type=${activeSubTab}`);
+        setReportData(response.data.map((i, idx) => ({...i, uniqueKey: `${activeSubTab}-${i.id}-${idx}`})));
+      }
       setPhysicalBalances({});
     } catch (error) {
       showToast(lang === 'ar' ? 'فشل في تحميل البيانات' : 'Failed to load data', 'error');
@@ -100,20 +121,22 @@ const Costs = ({ lang }) => {
     }
   };
 
+  useEffect(() => {
+    fetchReport();
+  }, []);
+  
   // Re-fetch when tab changes
   useEffect(() => {
     fetchReport();
   }, [activeSubTab]);
 
-  const savePhysicalBalance = async (id, value) => {
+  const savePhysicalBalance = async (id, value, itemType) => {
     try {
       setSaving({ ...saving, [id]: true });
       
-      // Update the endpoint to be generic if needed, 
-      // or pass type to the existing one
       await api.post('/api/products/reports/update-physical/', {
         id: id,
-        type: activeSubTab, // Pass type so backend knows which model to update
+        type: itemType || activeSubTab, // Use item's type if available
         physical_balance: parseFloat(value)
       });
 
@@ -122,7 +145,7 @@ const Costs = ({ lang }) => {
         lang === 'ar' ? 'تم الحفظ بنجاح!' : 'Saved successfully!',
         'success'
       );
-      setConfirmModal({ isOpen: false, itemId: null, value: null });
+      setConfirmModal({ isOpen: false, itemId: null, value: null, itemType: null });
     } catch (error) {
       showToast(
         lang === 'ar' ? 'فشل في الحفظ. حاول مرة أخرى.' : 'Save failed. Please try again.',
@@ -134,11 +157,12 @@ const Costs = ({ lang }) => {
     }
   };
 
-  const handleSaveClick = (id, value) => {
+  const handleSaveClick = (id, value, itemType) => {
     setConfirmModal({
       isOpen: true,
       itemId: id,
-      value: value
+      value: value,
+      itemType: itemType
     });
   };
 
@@ -202,6 +226,81 @@ const Costs = ({ lang }) => {
 
   const sortedData = getSortedData();
 
+  // Get item type from category for total view
+  const getItemTypeFromCategory = (category) => {
+    if (category === 'Green Coffee') return 'green';
+    if (category === 'Blended') return 'blended';
+    if (category === 'Roasted - Light') return 'light';
+    if (category === 'Roasted - Medium') return 'medium';
+    if (category === 'Roasted - Dark') return 'dark';
+    if (category === 'Roasted - Specialty') return 'specialty';
+    if (category === 'Flavors') return 'flavor';
+    return activeSubTab;
+  };
+
+  // Helper function to render a single row
+  const renderRow = (item) => {
+    const currentPhysical = physicalBalances[item.id] !== undefined 
+      ? physicalBalances[item.id] 
+      : item.physical_balance;
+    const diff = parseFloat(currentPhysical) - item.book_balance;
+    const hasUnsavedChanges = physicalBalances[item.id] !== undefined;
+    const itemType = getItemTypeFromCategory(item.category);
+    
+    return (
+      <tr key={item.uniqueKey} className="hover:bg-gray-50 transition-colors">
+        <td className="p-3 font-bold text-left">{item.name}</td>
+        <td className="p-3 text-gray-500">{parseFloat(item.opening_stock).toFixed(2)}</td>
+        <td className="p-3 text-gray-500">{parseFloat(item.opening_cost).toFixed(2)}</td>
+        <td className="p-3">
+          <div className="flex flex-col items-center">
+            <span className="font-bold text-red-500">-{parseFloat(item.usage_qty).toFixed(2)}</span>
+            <div className="flex gap-2 text-[9px] opacity-60 font-black">
+              {(activeSubTab === 'green' || item.category === 'Green Coffee') && (
+                <><span>P: {item.prod_usage.toFixed(1)}</span><span>S: {item.sales_usage.toFixed(1)}</span></>
+              )}
+              {(activeSubTab === 'blended' || item.category === 'Blended') && (
+                <><span>R: {item.prod_usage.toFixed(1)}</span><span>S: {item.sales_usage.toFixed(1)}</span></>
+              )}
+              {(['light', 'medium', 'dark', 'specialty', 'flavor'].includes(activeSubTab) || 
+                (item.category && item.category.includes('Roasted')) || item.category === 'Flavors') && (
+                <span>S: {item.sales_usage.toFixed(1)}</span>
+              )}
+            </div>
+          </div>
+        </td>
+        <td className="p-3 font-black bg-gray-50">{parseFloat(item.book_balance).toFixed(3)}</td>
+        <td className="p-2 bg-orange-50">
+          <div className="flex items-center gap-2 justify-center">
+            <input 
+              type="number" 
+              step="0.001"
+              className={`w-24 bg-white border ${hasUnsavedChanges ? 'border-orange-500 ring-2 ring-orange-200' : 'border-gray-300'} text-center font-bold outline-none text-orange-900 p-2 rounded transition-all`}
+              value={currentPhysical}
+              onChange={(e) => setPhysicalBalances({...physicalBalances, [item.id]: e.target.value})}
+            />
+            {hasUnsavedChanges && (
+              <button 
+                onClick={() => handleSaveClick(item.id, physicalBalances[item.id], itemType)}
+                disabled={saving[item.id]}
+                className="bg-orange-600 text-white px-3 py-2 rounded-lg hover:bg-orange-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-md hover:shadow-lg"
+                title={lang === 'ar' ? 'حفظ' : 'Save'}
+              >
+                {saving[item.id] ? <i className="fa-solid fa-spinner fa-spin"></i> : <i className="fa-solid fa-floppy-disk"></i>}
+              </button>
+            )}
+          </div>
+        </td>
+        <td className="p-3 font-bold text-[#556B2F]">{parseFloat(item.ending_cost).toFixed(2)}</td>
+        <td className="p-3">
+          <span className={`font-black px-3 py-1 rounded-full ${diff < 0 ? 'bg-red-100 text-red-700' : diff > 0 ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-700'}`}>
+            {diff > 0 ? '+' : ''}{diff.toFixed(3)}
+          </span>
+        </td>
+      </tr>
+    );
+  };
+
   return (
     <div className="space-y-6 animate-fade-in">
       {/* Toast Notifications */}
@@ -216,73 +315,89 @@ const Costs = ({ lang }) => {
       {/* Confirmation Modal */}
       <ConfirmModal
         isOpen={confirmModal.isOpen}
-        onClose={() => setConfirmModal({ isOpen: false, itemId: null, value: null })}
-        onConfirm={() => savePhysicalBalance(confirmModal.itemId, confirmModal.value)}
+        onClose={() => setConfirmModal({ isOpen: false, itemId: null, value: null, itemType: null })}
+        onConfirm={() => savePhysicalBalance(confirmModal.itemId, confirmModal.value, confirmModal.itemType)}
         title={lang === 'ar' ? 'تأكيد الحفظ' : 'Confirm Save'}
         message={lang === 'ar' ? 'هل أنت متأكد من حفظ الرصيد الفعلي؟' : 'Are you sure you want to save the physical balance?'}
         lang={lang}
       />
 
-{/* Updated Tabs */}
-<div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
-  <div className="flex gap-4 border-b-2 border-gray-200 flex-1">
-<button 
-      className={`pb-2 px-4 font-black transition-all ${activeSubTab === 'green' ? 'border-b-4 border-[#3E2723] text-[#3E2723]' : 'text-gray-400'}`}
-      onClick={() => setActiveSubTab('green')}
-    >
-      {lang === 'ar' ? 'البن الأخضر' : 'Green Coffee'}
-    </button>
-<button 
-      className={`pb-2 px-4 font-black transition-all ${activeSubTab === 'blended' ? 'border-b-4 border-blue-600 text-blue-600' : 'text-gray-400'}`}
-      onClick={() => setActiveSubTab('blended')}
-    >
-      {lang === 'ar' ? 'التوليفات' : 'Blended'}
-    </button>
-    
-    {/* Roasted Categories */}
-    {['light', 'medium', 'dark', 'specialty'].map(lvl => (
-      <button 
-        key={lvl}
-        className={`pb-2 px-2 text-[10px] font-black transition-all ${activeSubTab === lvl ? 'border-b-4 border-orange-500 text-orange-600' : 'text-gray-400'}`}
-        onClick={() => setActiveSubTab(lvl)}
-      >
-        {lvl === 'light' ? (lang === 'ar' ? 'فاتح' : 'Light') : 
-         lvl === 'medium' ? (lang === 'ar' ? 'وسط' : 'Medium') : 
-         lvl === 'dark' ? (lang === 'ar' ? 'غامق' : 'Dark') : 'Specialty'}
-      </button>
-    ))}
+      {/* Updated Tabs */}
+      <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
+        <div className="flex gap-4 border-b-2 border-gray-200 flex-1 overflow-x-auto">
+          <button 
+            className={`pb-2 px-4 font-black transition-all ${activeSubTab === 'total' ? 'border-b-4 border-purple-600 text-purple-600' : 'text-gray-400'}`}
+            onClick={() => { setActiveSubTab('total'); setGroupBy('category'); }}
+          >
+            {lang === 'ar' ? 'الكل' : 'Total'}
+          </button>
+          <button 
+            className={`pb-2 px-4 font-black transition-all ${activeSubTab === 'green' ? 'border-b-4 border-[#3E2723] text-[#3E2723]' : 'text-gray-400'}`}
+            onClick={() => setActiveSubTab('green')}
+          >
+            {lang === 'ar' ? 'البن الأخضر' : 'Green Coffee'}
+          </button>
+          <button 
+            className={`pb-2 px-4 font-black transition-all ${activeSubTab === 'blended' ? 'border-b-4 border-blue-600 text-blue-600' : 'text-gray-400'}`}
+            onClick={() => setActiveSubTab('blended')}
+          >
+            {lang === 'ar' ? 'التوليفات' : 'Blended'}
+          </button>
+          
+          {/* Roasted Categories */}
+          {['light', 'medium', 'dark', 'specialty'].map(lvl => (
+            <button 
+              key={lvl}
+              className={`pb-2 px-2 text-[10px] font-black transition-all ${activeSubTab === lvl ? 'border-b-4 border-orange-500 text-orange-600' : 'text-gray-400'}`}
+              onClick={() => setActiveSubTab(lvl)}
+            >
+              {lvl === 'light' ? (lang === 'ar' ? 'فاتح' : 'Light') : 
+               lvl === 'medium' ? (lang === 'ar' ? 'وسط' : 'Medium') : 
+               lvl === 'dark' ? (lang === 'ar' ? 'غامق' : 'Dark') : 'Specialty'}
+            </button>
+          ))}
 
-    <button 
-      className={`pb-2 px-4 font-black transition-all ${activeSubTab === 'flavor' ? 'border-b-4 border-pink-600 text-pink-600' : 'text-gray-400'}`}
-      onClick={() => setActiveSubTab('flavor')}
-    >
-      {lang === 'ar' ? 'النكهات' : 'Flavors'}
-    </button>
-  </div>
+          <button 
+            className={`pb-2 px-4 font-black transition-all ${activeSubTab === 'flavor' ? 'border-b-4 border-pink-600 text-pink-600' : 'text-gray-400'}`}
+            onClick={() => setActiveSubTab('flavor')}
+          >
+            {lang === 'ar' ? 'النكهات' : 'Flavors'}
+          </button>
+        </div>
 
-  <div className="flex gap-3 w-full sm:w-auto">
-    <div className="relative flex-1 sm:flex-initial">
-      <input
-        type="text"
-        placeholder={lang === 'ar' ? 'بحث...' : 'Search...'}
-        value={searchQuery}
-        onChange={(e) => setSearchQuery(e.target.value)}
-        className="w-full sm:w-64 px-4 py-2 pr-10 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#556B2F] focus:border-transparent outline-none"
-      />
-      <i className="fa-solid fa-search absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400"></i>
-    </div>
-    
-    <button
-      onClick={fetchReport}
-      disabled={loading}
-      className="px-4 py-2 bg-[#556B2F] text-white rounded-lg hover:bg-[#3E2723] transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
-    >
-      <i className={`fa-solid fa-refresh ${loading ? 'animate-spin' : ''}`}></i>
-      <span className="hidden sm:inline">{lang === 'ar' ? 'تحديث' : 'Refresh'}</span>
-    </button>
-  </div>
-</div>
+        <div className="flex gap-3 w-full sm:w-auto">
+          {activeSubTab === 'total' && (
+            <select
+              value={groupBy}
+              onChange={(e) => setGroupBy(e.target.value)}
+              className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 bg-white font-bold text-gray-700"
+            >
+              <option value="none">{lang === 'ar' ? 'بدون تجميع' : 'No Grouping'}</option>
+              <option value="category">{lang === 'ar' ? 'تجميع حسب النوع' : 'Group by Category'}</option>
+            </select>
+          )}
 
+          <div className="relative flex-1 sm:flex-initial">
+            <input
+              type="text"
+              placeholder={lang === 'ar' ? 'بحث...' : 'Search...'}
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full sm:w-64 px-4 py-2 pr-10 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#556B2F] focus:border-transparent outline-none"
+            />
+            <i className="fa-solid fa-search absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400"></i>
+          </div>
+          
+          <button
+            onClick={fetchReport}
+            disabled={loading}
+            className="px-4 py-2 bg-[#556B2F] text-white rounded-lg hover:bg-[#3E2723] transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+          >
+            <i className={`fa-solid fa-refresh ${loading ? 'animate-spin' : ''}`}></i>
+            <span className="hidden sm:inline">{lang === 'ar' ? 'تحديث' : 'Refresh'}</span>
+          </button>
+        </div>
+      </div>
 
       {/* Table */}
       <div className="bg-white rounded-2xl shadow-xl overflow-hidden border border-gray-300">
@@ -296,14 +411,15 @@ const Costs = ({ lang }) => {
         ) : (
           <div className="overflow-x-auto">
             <table className="min-w-full text-[12px] text-center border-collapse">
-<thead className={`${
-  activeSubTab === 'green' ? 'bg-[#556B2F]' : 
-  activeSubTab === 'blended' ? 'bg-blue-700' : 
-  ['light', 'medium', 'dark', 'specialty'].includes(activeSubTab) ? 'bg-orange-700' : 
-  'bg-pink-700'} text-white`}>
-                    <tr className="divide-x divide-white/20">
+              <thead className={`${
+                activeSubTab === 'total' ? 'bg-purple-700' :
+                activeSubTab === 'green' ? 'bg-[#556B2F]' : 
+                activeSubTab === 'blended' ? 'bg-blue-700' : 
+                ['light', 'medium', 'dark', 'specialty'].includes(activeSubTab) ? 'bg-orange-700' : 
+                'bg-pink-700'} text-white`}>
+                <tr className="divide-x divide-white/20">
                   <th 
-                    className="p-2 cursor-pointer hover:bg-[#3E2723] transition-colors"
+                    className="p-2 cursor-pointer hover:bg-black/20 transition-colors"
                     onClick={() => handleSort('name')}
                   >
                     <div className="flex items-center justify-center">
@@ -312,7 +428,7 @@ const Costs = ({ lang }) => {
                     </div>
                   </th>
                   <th 
-                    className="p-2 cursor-pointer hover:bg-[#3E2723] transition-colors"
+                    className="p-2 cursor-pointer hover:bg-black/20 transition-colors"
                     onClick={() => handleSort('opening_stock')}
                   >
                     <div className="flex items-center justify-center">
@@ -321,7 +437,7 @@ const Costs = ({ lang }) => {
                     </div>
                   </th>
                   <th 
-                    className="p-2 cursor-pointer hover:bg-[#3E2723] transition-colors"
+                    className="p-2 cursor-pointer hover:bg-black/20 transition-colors"
                     onClick={() => handleSort('opening_cost')}
                   >
                     <div className="flex items-center justify-center">
@@ -330,7 +446,7 @@ const Costs = ({ lang }) => {
                     </div>
                   </th>
                   <th 
-                    className="p-2 cursor-pointer hover:bg-[#3E2723] transition-colors"
+                    className="p-2 cursor-pointer hover:bg-black/20 transition-colors"
                     onClick={() => handleSort('usage_qty')}
                   >
                     <div className="flex items-center justify-center">
@@ -339,7 +455,7 @@ const Costs = ({ lang }) => {
                     </div>
                   </th>
                   <th 
-                    className="p-2 bg-[#3E2723] cursor-pointer hover:bg-black transition-colors"
+                    className="p-2 bg-black/20 cursor-pointer hover:bg-black/30 transition-colors"
                     onClick={() => handleSort('book_balance')}
                   >
                     <div className="flex items-center justify-center">
@@ -357,7 +473,7 @@ const Costs = ({ lang }) => {
                     </div>
                   </th>
                   <th 
-                    className="p-2 cursor-pointer hover:bg-[#3E2723] transition-colors"
+                    className="p-2 cursor-pointer hover:bg-black/20 transition-colors"
                     onClick={() => handleSort('ending_cost')}
                   >
                     <div className="flex items-center justify-center">
@@ -371,74 +487,44 @@ const Costs = ({ lang }) => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-200">
-                {sortedData.map((item) => {
-                  const currentPhysical = physicalBalances[item.id] !== undefined 
-                    ? physicalBalances[item.id] 
-                    : item.physical_balance;
-                  const diff = parseFloat(currentPhysical) - item.book_balance;
-                  const hasUnsavedChanges = physicalBalances[item.id] !== undefined;
-                  
-                  return (
-                    <tr key={item.id} className="hover:bg-gray-50 transition-colors">
-                      <td className="p-3 font-bold text-left">{item.name}</td>
-                      <td className="p-3 text-gray-500">{parseFloat(item.opening_stock).toFixed(2)}</td>
-                      <td className="p-3 text-gray-500">{parseFloat(item.opening_cost).toFixed(2)}</td>
-<td className="p-3">
-  <div className="flex flex-col items-center">
-    <span className="font-bold text-red-500">-{parseFloat(item.usage_qty).toFixed(2)}</span>
-    <div className="flex gap-2 text-[9px] opacity-60 font-black">
-      {/* If Green: Show Production (P) & Sales (S) */}
-      {activeSubTab === 'green' && (
-        <><span>P: {item.prod_usage.toFixed(1)}</span><span>S: {item.sales_usage.toFixed(1)}</span></>
-      )}
-      {/* If Blended: Show Roasting (R) & Sales (S) */}
-      {activeSubTab === 'blended' && (
-        <><span>R: {item.prod_usage.toFixed(1)}</span><span>S: {item.sales_usage.toFixed(1)}</span></>
-      )}
-      {/* If Roasted Shelves or Flavors: Show only Sales (S) */}
-      {['light', 'medium', 'dark', 'specialty', 'flavor'].includes(activeSubTab) && (
-        <span>S: {item.sales_usage.toFixed(1)}</span>
-      )}
-    </div>
-  </div>
-</td>
-                      <td className="p-3 font-black bg-gray-50">{parseFloat(item.book_balance).toFixed(3)}</td>
-
-                      <td className="p-2 bg-orange-50">
-                        <div className="flex items-center gap-2 justify-center">
-                          <input 
-                            type="number" 
-                            step="0.001"
-                            className={`w-24 bg-white border ${hasUnsavedChanges ? 'border-orange-500 ring-2 ring-orange-200' : 'border-gray-300'} text-center font-bold outline-none text-orange-900 p-2 rounded transition-all`}
-                            value={currentPhysical}
-                            onChange={(e) => setPhysicalBalances({...physicalBalances, [item.id]: e.target.value})}
-                          />
-                          {hasUnsavedChanges && (
-                            <button 
-                              onClick={() => handleSaveClick(item.id, physicalBalances[item.id])}
-                              disabled={saving[item.id]}
-                              className="bg-orange-600 text-white px-3 py-2 rounded-lg hover:bg-orange-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-md hover:shadow-lg"
-                              title={lang === 'ar' ? 'حفظ' : 'Save'}
-                            >
-                              {saving[item.id] ? (
-                                <i className="fa-solid fa-spinner fa-spin"></i>
-                              ) : (
-                                <i className="fa-solid fa-floppy-disk"></i>
-                              )}
-                            </button>
-                          )}
-                        </div>
-                      </td>
-
-                      <td className="p-3 font-bold text-[#556B2F]">{parseFloat(item.ending_cost).toFixed(2)}</td>
-                      <td className="p-3">
-                        <span className={`font-black px-3 py-1 rounded-full ${diff < 0 ? 'bg-red-100 text-red-700' : diff > 0 ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-700'}`}>
-                          {diff > 0 ? '+' : ''}{diff.toFixed(3)}
-                        </span>
-                      </td>
-                    </tr>
-                  );
-                })}
+                {activeSubTab === 'total' && groupBy === 'category' ? (
+                  // GROUPED VIEW
+                  Object.entries(sortedData.reduce((acc, item) => {
+                    const cat = item.category || 'Other';
+                    if (!acc[cat]) acc[cat] = [];
+                    acc[cat].push(item);
+                    return acc;
+                  }, {})).map(([category, items]) => (
+                    <React.Fragment key={category}>
+                      {/* Category Header */}
+                      <tr className="bg-gray-100">
+                        <td colSpan="8" className="p-3 font-black text-gray-700 uppercase tracking-wider border-y-2 border-white">
+                          <div className="flex items-center gap-2">
+                            <i className="fa-solid fa-layer-group text-purple-500"></i>
+                            {category} <span className="bg-gray-200 text-gray-600 px-2 rounded-full text-xs">{items.length}</span>
+                          </div>
+                        </td>
+                      </tr>
+                      
+                      {/* Rows */}
+                      {items.map(item => renderRow(item))}
+                      
+                      {/* Category Summary */}
+                      <tr className="bg-gray-50 border-b-4 border-white font-bold text-xs text-gray-500">
+                        <td colSpan="6" className="p-2 text-right uppercase tracking-wider">
+                          {lang === 'ar' ? `إجمالي ${category}` : `Total ${category} Value`}:
+                        </td>
+                        <td className="p-2 text-[#556B2F] font-black text-sm">
+                          {items.reduce((sum, i) => sum + parseFloat(i.ending_cost), 0).toFixed(2)}
+                        </td>
+                        <td></td>
+                      </tr>
+                    </React.Fragment>
+                  ))
+                ) : (
+                  // STANDARD VIEW (No Grouping)
+                  sortedData.map(item => renderRow(item))
+                )}
               </tbody>
             </table>
           </div>
@@ -482,7 +568,7 @@ const Costs = ({ lang }) => {
         </div>
       )}
 
-        <style>{`
+      <style>{`
         @keyframes fade-in {
           from { opacity: 0; }
           to { opacity: 1; }

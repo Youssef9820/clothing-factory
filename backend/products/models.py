@@ -1,5 +1,12 @@
 import decimal
 from django.db import models
+ROAST_LEVELS = [
+    ('light', 'بن فاتح'),
+    ('medium', 'بن وسط'),
+    ('dark', 'بن غامق'),
+    ('specialty', 'Specialty Coffee'),
+]
+
 
 class CoffeeType(models.Model):
     name = models.CharField(max_length=255)
@@ -45,6 +52,9 @@ class BlendIngredient(models.Model):
     blend = models.ForeignKey(Blend, on_delete=models.CASCADE, related_name='ingredients')
     # Both are optional so an ingredient can be EITHER coffee or a flavor
     coffee_type = models.ForeignKey(CoffeeType, on_delete=models.CASCADE, null=True, blank=True)
+    # ADDED: Specify the roast level required for this blend recipe
+    roast_level = models.CharField(max_length=20, choices=ROAST_LEVELS, null=True, blank=True)
+    
     flavor_type = models.ForeignKey('FlavorType', on_delete=models.CASCADE, null=True, blank=True)
     standard_weight_kg = models.DecimalField(max_digits=10, decimal_places=3)
 
@@ -78,23 +88,24 @@ class RoastedInventory(models.Model):
         ('specialty', 'Specialty Coffee'),
     ]
 
-    blend = models.ForeignKey(Blend, on_delete=models.CASCADE, related_name='roasted_stocks')
+    coffee_type = models.ForeignKey(CoffeeType, on_delete=models.CASCADE, related_name='roasted_stocks')
     roast_level = models.CharField(max_length=20, choices=ROAST_LEVELS, default='medium')
     total_weight = models.DecimalField(max_digits=10, decimal_places=3, default=0)
     total_value = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     physical_balance = models.DecimalField(max_digits=10, decimal_places=3, default=0)
 
     class Meta:
-        # This ensures we don't have two rows for "House Blend - Light"
-        unique_together = ('blend', 'roast_level')
+        unique_together = ('coffee_type', 'roast_level')
 
     def __str__(self):
-        return f"{self.blend.name} - {self.get_roast_level_display()}"
+        return f"{self.coffee_type.name} - {self.get_roast_level_display()}"
 
 
 class RoastingLog(models.Model):
-    blend = models.ForeignKey(Blend, on_delete=models.CASCADE)
-    roast_level = models.CharField(max_length=20, choices=RoastedInventory.ROAST_LEVELS, default='medium')
+    
+    coffee_type = models.ForeignKey(CoffeeType, on_delete=models.CASCADE)
+    # Use the global ROAST_LEVELS variable
+    roast_level = models.CharField(max_length=20, choices=ROAST_LEVELS, default='medium')
     date = models.DateField(auto_now_add=True)
     input_weight = models.DecimalField(max_digits=10, decimal_places=3) 
     output_weight = models.DecimalField(max_digits=10, decimal_places=3) 
@@ -104,13 +115,15 @@ class RoastingLog(models.Model):
         return f"Roast: {self.blend.name} ({self.roast_level})"
     
 
-class ProductionBatchUsage(models.Model):
-    production_log = models.ForeignKey(ProductionLog, on_delete=models.CASCADE, related_name='batch_usages')
-    batch = models.ForeignKey(Batch, on_delete=models.CASCADE, related_name='usages') # Added related_name='usages'
+# Renamed to clarify it uses Ingredients (Roasted), not Batches (Green)
+class ProductionIngredientUsage(models.Model):
+    production_log = models.ForeignKey(ProductionLog, on_delete=models.CASCADE, related_name='ingredient_usages')
+    # CHANGED: We now consume Roasted Inventory to make a blend
+    roasted_inventory = models.ForeignKey(RoastedInventory, on_delete=models.CASCADE)
     weight_used = models.DecimalField(max_digits=10, decimal_places=3)
 
     def __str__(self):
-        return f"{self.weight_used}kg from Batch {self.batch.id}"    
+        return f"{self.weight_used}kg of {self.roasted_inventory}"   
     
 class FlavorType(models.Model):
     name = models.CharField(max_length=255)
@@ -192,7 +205,8 @@ class SalesOrder(models.Model):
     # coffee_type is null=True to allow selling Roasted Blends in the future
     coffee_type = models.ForeignKey(CoffeeType, on_delete=models.CASCADE, null=True, blank=True)
     product_type = models.CharField(max_length=10, choices=PRODUCT_TYPES, default='green')
-    roast_level = models.CharField(max_length=20, choices=RoastedInventory.ROAST_LEVELS, null=True, blank=True)
+    # Use the global ROAST_LEVELS variable
+    roast_level = models.CharField(max_length=20, choices=ROAST_LEVELS, null=True, blank=True)
     blend = models.ForeignKey('Blend', on_delete=models.CASCADE, null=True, blank=True, related_name='sales')
 
     date = models.DateField()
@@ -250,13 +264,12 @@ class ProductionFlavorUsage(models.Model):
 
 class RoastIngredientUsage(models.Model):
     roasting_log = models.ForeignKey('RoastingLog', on_delete=models.CASCADE, related_name='ingredients')
-    # Can be a link to Blended Inventory OR a Flavor
-    blended_item = models.ForeignKey('BlendedInventory', on_delete=models.CASCADE, null=True, blank=True)
-    flavor_item = models.ForeignKey('FlavorType', on_delete=models.CASCADE, null=True, blank=True)
+    # CHANGED: We use specific Green Batches to roast
+    batch = models.ForeignKey(Batch, on_delete=models.CASCADE)
     weight_used = models.DecimalField(max_digits=10, decimal_places=3)
 
     def __str__(self):
-        return f"{self.weight_used}kg used in Roast #{self.roasting_log.id}"
+        return f"{self.weight_used}kg from Batch {self.batch.id}"
 
 class RoastRecipe(models.Model):
     name = models.CharField(max_length=255)

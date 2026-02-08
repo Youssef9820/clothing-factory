@@ -109,39 +109,51 @@ const App = () => {
             <Link to="/" onClick={() => setIsSidebarOpen(false)} className="p-4 hover:bg-gray-100 rounded-xl font-bold flex items-center gap-3 border-l-4 border-orange-500">
               <i className="fa-solid fa-house text-orange-500"></i> {lang === 'ar' ? 'الرئيسية' : 'Dashboard'}
             </Link>
+
             <Link to="/total-costs" onClick={() => setIsSidebarOpen(false)} className="p-4 hover:bg-gray-100 rounded-xl font-bold flex items-center gap-3 border-l-4 border-yellow-600">
               <i className="fa-solid fa-chart-pie text-yellow-600"></i> {lang === 'ar' ? 'الأرباح والتكاليف الكلية' : 'Total Financials'}
             </Link>
+
             <Link to="/green-coffee" onClick={() => setIsSidebarOpen(false)} className="p-4 hover:bg-gray-100 rounded-xl font-bold flex items-center gap-3 border-l-4 border-[#556B2F]">
               <i className="fa-solid fa-leaf text-[#556B2F]"></i> {lang === 'ar' ? 'البن الأخضر' : 'Green Coffee'}
             </Link>
-            <Link to="/blends" onClick={() => setIsSidebarOpen(false)} className="p-4 hover:bg-gray-100 rounded-xl font-bold flex items-center gap-3 border-l-4 border-blue-500">
-              <i className="fa-solid fa-flask text-blue-500"></i> {lang === 'ar' ? 'التوليفات' : 'Blends'}
-            </Link>
-            <Link to="/blended-inventory" onClick={() => setIsSidebarOpen(false)} className="p-4 hover:bg-gray-100 rounded-xl font-bold flex items-center gap-3 border-l-4 border-[#3E2723]">
-              <i className="fa-solid fa-warehouse text-[#3E2723]"></i> {lang === 'ar' ? 'مخزن التوليفات' : 'Blended Inventory'}
-            </Link>
+
+            <Link to="/roast-process" onClick={() => setIsSidebarOpen(false)} className="p-4 hover:bg-gray-100 rounded-xl font-bold flex items-center gap-3 border-l-4 border-orange-500">
+              <i className="fa-solid fa-fire text-orange-500"></i> {lang === 'ar' ? 'عملية تحميص' : 'Roasting Process'}
+            </Link>  
+
             <Link to="/roasted-inventory" onClick={() => setIsSidebarOpen(false)} className="p-4 hover:bg-gray-100 rounded-xl font-bold flex items-center gap-3 border-l-4 border-orange-700">
               <i className="fa-solid fa-boxes-stacked text-orange-700"></i> {lang === 'ar' ? 'مخزن المحمص' : 'Roasted Inventory'}
             </Link>
-            <Link to="/roast-process" onClick={() => setIsSidebarOpen(false)} className="p-4 hover:bg-gray-100 rounded-xl font-bold flex items-center gap-3 border-l-4 border-orange-500">
-              <i className="fa-solid fa-fire text-orange-500"></i> {lang === 'ar' ? 'عملية تحميص' : 'Roasting Process'}
+
+            <Link to="/blends" onClick={() => setIsSidebarOpen(false)} className="p-4 hover:bg-gray-100 rounded-xl font-bold flex items-center gap-3 border-l-4 border-blue-500">
+              <i className="fa-solid fa-flask text-blue-500"></i> {lang === 'ar' ? 'التوليفات' : 'Blends'}
             </Link>
+
+            <Link to="/blended-inventory" onClick={() => setIsSidebarOpen(false)} className="p-4 hover:bg-gray-100 rounded-xl font-bold flex items-center gap-3 border-l-4 border-[#3E2723]">
+              <i className="fa-solid fa-warehouse text-[#3E2723]"></i> {lang === 'ar' ? 'مخزن التوليفات' : 'Blended Inventory'}
+            </Link>
+
+            <Link to="/flavors" onClick={() => setIsSidebarOpen(false)} className="p-4 hover:bg-gray-100 rounded-xl font-bold flex items-center gap-3 border-l-4 border-pink-600">
+              <i className="fa-solid fa-vial text-pink-600"></i> {lang === 'ar' ? 'النكهات والاضافات' : 'Flavors & Additives'}
+            </Link>            
+
             <Link to="/costs" onClick={() => setIsSidebarOpen(false)} className="p-4 hover:bg-gray-100 rounded-xl font-bold flex items-center gap-3 border-l-4 border-blue-600">
               <i className="fa-solid fa-calculator text-blue-600"></i> {lang === 'ar' ? 'التكاليف' : 'Costs'}
             </Link>
-            <Link to="/flavors" onClick={() => setIsSidebarOpen(false)} className="p-4 hover:bg-gray-100 rounded-xl font-bold flex items-center gap-3 border-l-4 border-pink-600">
-              <i className="fa-solid fa-vial text-pink-600"></i> {lang === 'ar' ? 'النكهات والاضافات' : 'Flavors & Additives'}
-            </Link>
+
             <Link to="/customers" onClick={() => setIsSidebarOpen(false)} className="p-4 hover:bg-gray-100 rounded-xl font-bold flex items-center gap-3 border-l-4 border-blue-400">
               <i className="fa-solid fa-users text-blue-400"></i> {lang === 'ar' ? 'العملاء' : 'Customers'}
             </Link>
+
             <Link to="/new-sale" onClick={() => setIsSidebarOpen(false)} className="p-4 hover:bg-gray-100 rounded-xl font-bold flex items-center gap-3 border-l-4 border-green-500">
               <i className="fa-solid fa-cart-plus text-green-500"></i> {lang === 'ar' ? 'عملية بيع' : 'New Sale'}
             </Link>
+
             <Link to="/sales-history" onClick={() => setIsSidebarOpen(false)} className="p-4 hover:bg-gray-100 rounded-xl font-bold flex items-center gap-3 border-l-4 border-[#3E2723]">
               <i className="fa-solid fa-clock-rotate-left text-[#3E2723]"></i> {lang === 'ar' ? 'سجل المبيعات' : 'Sales History'}
             </Link>
+
           </div>
         </div>
       </div>

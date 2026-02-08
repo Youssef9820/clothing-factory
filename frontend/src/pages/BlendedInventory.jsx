@@ -401,19 +401,19 @@ const BlendedInventory = ({ lang }) => {
                                         </div>
                                       </div>
 
-                                      {/* Source Batches */}
-                                      {log.batch_usages && log.batch_usages.length > 0 && (
+{/* Source Ingredients */}
+                                      {log.ingredient_usages && log.ingredient_usages.length > 0 && (
                                         <div className="bg-white rounded-xl p-4 border border-gray-200">
                                           <p className="text-xs text-gray-500 uppercase font-black mb-3 flex items-center gap-2">
                                             <i className="fas fa-boxes text-[#556B2F]"></i>
-                                            {lang === 'ar' ? 'الباشات المستخدمة (FIFO):' : 'Source Batches Used (FIFO):'}
+                                            {lang === 'ar' ? 'المكونات المستخدمة:' : 'Ingredients Used:'}
                                           </p>
                                           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                            {log.batch_usages.map((usage, idx) => (
+                                            {log.ingredient_usages.map((usage, idx) => (
                                               <div key={idx} className="flex justify-between items-center p-3 bg-blue-50 rounded-lg border border-blue-200">
                                                 <div>
-                                                  <p className="text-sm font-black text-[#3E2723]">{usage.coffee_name}</p>
-                                                  <p className="text-xs text-gray-500">{usage.batch_date}</p>
+                                                  <p className="text-sm font-black text-[#3E2723]">{usage.ingredient_name}</p>
+                                                  <p className="text-xs text-gray-500 uppercase">{usage.roast_level}</p>
                                                 </div>
                                                 <span className="bg-blue-600 text-white px-3 py-1 rounded-full font-black text-sm">
                                                   {parseFloat(usage.weight_used).toFixed(1)} kg

@@ -1,23 +1,16 @@
 from rest_framework import serializers
 from .models import (CoffeeType, Batch, Payment, Blend, BlendIngredient, BlendedInventory,
- ProductionLog, RoastingLog, RoastedInventory, ProductionBatchUsage,
+ ProductionLog, RoastingLog, RoastedInventory, ProductionIngredientUsage, # <--- Fixed
  FlavorType, FlavorBatch, FlavorPayment, Customer, SalesOrder, SalesOrderBatchUsage, SalesPayment,
  RoastRecipeIngredient, RoastRecipe
 )
-
 class PaymentSerializer(serializers.ModelSerializer):
     class Meta:
         model = Payment
         fields = '__all__'
 
 
-class BatchUsageDetailSerializer(serializers.ModelSerializer):
-    blend_name = serializers.ReadOnlyField(source='production_log.blend.name')
-    usage_date = serializers.ReadOnlyField(source='production_log.date')
-    
-    class Meta:
-        model = ProductionBatchUsage
-        fields = ['blend_name', 'usage_date', 'weight_used']
+
 
 class BatchSerializer(serializers.ModelSerializer):
     payments = PaymentSerializer(many=True, read_only=True)
@@ -32,16 +25,17 @@ class BatchSerializer(serializers.ModelSerializer):
 
     def get_usage_history(self, obj):
         history = []
-        # Add Blends
-        for usage in obj.usages.all(): # ProductionBatchUsage
+        # 1. Add Roasts (Green -> Roast)
+        # We use the default reverse name 'roastingredientusage_set'
+        for usage in obj.roastingredientusage_set.all():
             history.append({
-                'type': 'blend',
-                'date': usage.production_log.date,
-                'name': usage.production_log.blend.name,
+                'type': 'roast',
+                'date': usage.roasting_log.date,
+                'name': f"Roast: {usage.roasting_log.get_roast_level_display()}",
                 'weight': usage.weight_used,
             })
-        # Add Sales
-        for s_usage in obj.sales_usages.all(): # SalesOrderBatchUsage
+        # 2. Add Direct Sales (Green Sales)
+        for s_usage in obj.sales_usages.all(): 
             history.append({
                 'type': 'sale',
                 'date': s_usage.sales_order.date,
@@ -65,7 +59,8 @@ class BlendIngredientSerializer(serializers.ModelSerializer):
     coffee_type_name = serializers.ReadOnlyField(source='coffee_type.name')
     class Meta:
         model = BlendIngredient
-        fields = ['id', 'coffee_type', 'coffee_type_name', 'standard_weight_kg']
+        # CHANGED: Added roast_level
+        fields = ['id', 'coffee_type', 'coffee_type_name', 'roast_level', 'standard_weight_kg']
 
 class BlendSerializer(serializers.ModelSerializer):
     ingredients = BlendIngredientSerializer(many=True, read_only=True)
@@ -74,20 +69,22 @@ class BlendSerializer(serializers.ModelSerializer):
         fields = ['id', 'name', 'ingredients', 'created_at']
 
 
-class ProductionBatchUsageSerializer(serializers.ModelSerializer):
-    coffee_name = serializers.ReadOnlyField(source='batch.coffee_type.name')
-    batch_date = serializers.ReadOnlyField(source='batch.date')
+class ProductionIngredientUsageSerializer(serializers.ModelSerializer):
+    # We now show the Roasted Coffee Name and Roast Level
+    ingredient_name = serializers.ReadOnlyField(source='roasted_inventory.coffee_type.name')
+    roast_level = serializers.ReadOnlyField(source='roasted_inventory.get_roast_level_display')
     
     class Meta:
-        model = ProductionBatchUsage
-        fields = ['id', 'coffee_name', 'batch_date', 'weight_used']
+        model = ProductionIngredientUsage
+        fields = ['id', 'ingredient_name', 'roast_level', 'weight_used']
 
 class ProductionLogSerializer(serializers.ModelSerializer):
-    batch_usages = ProductionBatchUsageSerializer(many=True, read_only=True) # Add usages
+    # CHANGED: Now uses the new Ingredient Usage Serializer
+    ingredient_usages = ProductionIngredientUsageSerializer(many=True, read_only=True)
     
     class Meta:
         model = ProductionLog
-        fields = ['id', 'date', 'weight_produced', 'total_cost', 'batch_usages']
+        fields = ['id', 'date', 'weight_produced', 'total_cost', 'ingredient_usages']
 
 class BlendedInventorySerializer(serializers.ModelSerializer):
     blend_name = serializers.ReadOnlyField(source='blend.name')
@@ -99,22 +96,25 @@ class BlendedInventorySerializer(serializers.ModelSerializer):
         fields = ['id', 'blend_name', 'total_weight', 'total_value', 'price_per_kg', 'production_history'] # Added price_per_kg
 
 class RoastingLogSerializer(serializers.ModelSerializer):
+    # CHANGED: Add read-only name
+    coffee_name = serializers.ReadOnlyField(source='coffee_type.name')
     class Meta:
         model = RoastingLog
         fields = '__all__'
 
 class RoastedInventorySerializer(serializers.ModelSerializer):
-    blend_name = serializers.ReadOnlyField(source='blend.name')
-    # We use a MethodField to get the history for THIS specific roast level only
+    # CHANGED: Source is now coffee_type
+    coffee_name = serializers.ReadOnlyField(source='coffee_type.name')
     history = serializers.SerializerMethodField()
 
     class Meta:
         model = RoastedInventory
-        fields = ['id', 'blend_name', 'roast_level', 'total_weight', 'total_value', 'history']
+        # CHANGED: Field name is coffee_name
+        fields = ['id', 'coffee_name', 'roast_level', 'total_weight', 'total_value', 'history']
 
     def get_history(self, obj):
-        # Only show roast logs that match this specific shelf (light/medium/etc)
-        logs = RoastingLog.objects.filter(blend=obj.blend, roast_level=obj.roast_level).order_by('-date')
+        # CHANGED: Filter by coffee_type
+        logs = RoastingLog.objects.filter(coffee_type=obj.coffee_type, roast_level=obj.roast_level).order_by('-date')
         return RoastingLogSerializer(logs, many=True).data
 
 class FlavorPaymentSerializer(serializers.ModelSerializer):

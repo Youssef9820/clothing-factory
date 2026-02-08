@@ -182,26 +182,43 @@ const TotalCosts = ({ lang }) => {
         </button>
       </div>
 
-      {/* 1. TOP LEVEL STATS */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+{/* 1. TOP LEVEL STATS */}
+      {/* Using grid-cols-3 to fit 5 cards nicely (3 top, 2 bottom) */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        
+        {/* 1. Total Sales */}
         <StatCard 
-          title={lang === 'ar' ? 'صافي الأرباح (FIFO)' : 'Net Profit (FIFO)'} 
+          title={lang === 'ar' ? 'إجمالي المبيعات' : 'Total Sales'} 
+          value={summary.total_revenue} 
+          gradient="from-blue-600 to-blue-700" 
+          icon="fa-cash-register"
+        />
+
+        {/* 2. Net Profit */}
+        <StatCard 
+          title={lang === 'ar' ? 'صافي الربح' : 'Net Profit'} 
           value={summary.total_net_profit} 
           gradient="from-[#556B2F] to-[#6B8E23]" 
           icon="fa-sack-dollar"
         />
+
+        {/* 3. Customer Debts (RESTORED) */}
+        <StatCard 
+          title={lang === 'ar' ? 'مديونية العملاء' : 'Customer Debts'} 
+          value={summary.total_customer_debt} 
+          gradient="from-indigo-600 to-indigo-700" 
+          icon="fa-hand-holding-dollar"
+        />
+
+        {/* 4. Supplier Debts */}
         <StatCard 
           title={lang === 'ar' ? 'ديون الموردين' : 'Supplier Debts'} 
           value={summary.total_supplier_debt} 
           gradient="from-red-600 to-red-700" 
           icon="fa-file-invoice-dollar"
         />
-        <StatCard 
-          title={lang === 'ar' ? 'مديونية العملاء' : 'Customer Debts'} 
-          value={summary.total_customer_debt} 
-          gradient="from-blue-600 to-blue-700" 
-          icon="fa-hand-holding-dollar"
-        />
+
+        {/* 5. Stock Value */}
         <StatCard 
           title={lang === 'ar' ? 'قيمة المخزون الحالي' : 'Stock Asset Value'} 
           value={summary.inventory_asset_value} 

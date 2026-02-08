@@ -44,8 +44,8 @@ const NewSale = ({ lang }) => {
           blended: blend.data.map(b => ({ id: b.id, name: b.blend_name, total_weight: b.total_weight })),
           roasted: roast.data.map(r => ({ 
   id: r.id, 
-  name: r.blend_name, 
-  total_weight: r.total_weight, 
+  name: r.coffee_name, // CHANGED: Matches backend serializer
+  total_weight: r.total_weight,
   total_value: r.total_value,
   roast_level: r.roast_level // CRITICAL: This allows the filter to work
 })),
