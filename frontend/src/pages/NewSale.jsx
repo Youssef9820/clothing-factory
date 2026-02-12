@@ -165,15 +165,37 @@ const removeItem = (index) => {
     showToast(lang === 'ar' ? 'تم حذف الصنف' : 'Item removed', 'info');
   };
 
-  const printReceipt = (orderId, customerName, orderItems, financials) => {
+const printReceipt = (orderId, customerName, orderItems, financials) => {
     const printWindow = window.open('', '_blank');
     const { subtotal, discountAmount, finalTotal, paymentAmount, remainingBalance } = financials;
+
+    // Helper to format names exactly like SalesHistory
+    const formatItemName = (name, type, roastLevel) => {
+      if (!name) return '';
+      const cleanType = (type || '').toLowerCase();
+      
+      if (cleanType === 'green') return `${name} (أخضر)`;
+      
+      if (cleanType === 'roasted') {
+        let levelName = roastLevel;
+        if (roastLevel === 'light') levelName = 'فاتح';
+        else if (roastLevel === 'medium') levelName = 'وسط';
+        else if (roastLevel === 'dark') levelName = 'غامق';
+        else if (roastLevel === 'specialty') levelName = 'Specialty';
+        return `${name} (محمص-${levelName || ''})`;
+      }
+
+      if (cleanType === 'blended') return `${name} (توليفة)`;
+      if (cleanType === 'flavor') return `${name} (نكهة)`;
+      
+      return name;
+    };
     
     const htmlContent = `
       <!DOCTYPE html>
       <html dir="rtl" lang="ar">
       <head>
-        <title>فاتورة مبيعات #${orderId}</title>
+        <title>فاتورة #${orderId}</title>
         <style>
           body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; padding: 20px; color: #000; }
           .container { max-width: 210mm; margin: 0 auto; border: 1px solid #eee; padding: 40px; min-height: 297mm; }
@@ -204,15 +226,9 @@ const removeItem = (index) => {
           </div>
 
           <div class="info-grid">
-            <div class="info-item">
-              رقم الفاتورة: #${orderId}
-            </div>
-            <div class="info-item">
-              التاريخ: ${new Date().toLocaleDateString('ar-EG')}
-            </div>
-            <div class="info-item">
-              العميل: ${customerName}
-            </div>
+            <div class="info-item">رقم الفاتورة: INV-${orderId}</div>
+            <div class="info-item">التاريخ: ${new Date().toLocaleDateString('ar-EG')}</div>
+            <div class="info-item">العميل: ${customerName}</div>
           </div>
 
           <table>
@@ -220,14 +236,14 @@ const removeItem = (index) => {
               <tr>
                 <th style="width: 40%">الصنف</th>
                 <th style="width: 20%">الوزن (كجم)</th>
-                <th style="width: 20%">السعر</th>
+                <th style="width: 20%">سعر الكيلو</th>
                 <th style="width: 20%">الإجمالي</th>
               </tr>
             </thead>
             <tbody>
               ${orderItems.map(item => `
                 <tr>
-                  <td>${item.name}</td>
+                  <td>${formatItemName(item.name, item.product_type, item.roast_level)}</td>
                   <td>${parseFloat(item.weight).toFixed(3)}</td>
                   <td>${parseFloat(item.price_per_kg).toFixed(2)}</td>
                   <td>${parseFloat(item.total).toFixed(2)}</td>
@@ -237,35 +253,33 @@ const removeItem = (index) => {
           </table>
 
           <div class="totals">
-            <div class="total-row">
-              <span>المجموع الفرعي:</span>
-              <span>${subtotal.toFixed(2)}</span>
-            </div>
-            
             ${discountAmount > 0 ? `
-            <div class="total-row" style="color: #555;">
-              <span>قيمة الخصم:</span>
-              <span>-${discountAmount.toFixed(2)}</span>
-            </div>
+              <div class="total-row">
+                <span>المجموع الفرعي:</span>
+                <span>${subtotal.toFixed(2)}</span>
+              </div>
+              <div class="total-row" style="color: #555;">
+                <span>قيمة الخصم:</span>
+                <span>-${discountAmount.toFixed(2)}</span>
+              </div>
             ` : ''}
-
+            
             <div class="total-row final-total">
               <span>الإجمالي النهائي:</span>
               <span>${finalTotal.toFixed(2)}</span>
             </div>
-
             <div class="total-row">
               <span>المدفوع:</span>
               <span>${paymentAmount.toFixed(2)}</span>
             </div>
-
             <div class="total-row">
               <span>${remainingBalance > 0 ? 'المبلغ المتبقي:' : 'حالة الدفع:'}</span>
-              <span>${remainingBalance > 0 ? remainingBalance.toFixed(2) : 'مسدد'}</span>
+              <span>${remainingBalance > 0 ? remainingBalance.toFixed(2) : 'خالص'}</span>
             </div>
           </div>
 
           <div class="footer">
+            <p>شكراً لتعاملكم معنا</p>
             <p>Patria Coffee Beans</p>
           </div>
         </div>

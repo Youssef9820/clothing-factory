@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import api from '../api'; 
 import { Link } from 'react-router-dom';
+import * as XLSX from 'xlsx'; // Import XLSX
 
 const Home = ({ lang }) => {
   const [stats, setStats] = useState(null);
@@ -8,6 +9,7 @@ const Home = ({ lang }) => {
   const [error, setError] = useState(null);
   const [toast, setToast] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [backingUp, setBackingUp] = useState(false); // State for backup loading
 
   const fetchDashboardData = async () => {
     try {
@@ -45,6 +47,98 @@ const Home = ({ lang }) => {
   const handleRefresh = () => {
     fetchDashboardData();
     showToast(lang === 'ar' ? 'جاري تحديث البيانات...' : 'Refreshing data...', 'info');
+  };
+
+  // --- BACKUP FUNCTION ---
+  const handleBackup = async () => {
+    try {
+      setBackingUp(true);
+      showToast(lang === 'ar' ? 'جاري تحضير النسخة الاحتياطية...' : 'Preparing backup...', 'info');
+      
+      const res = await api.get('/api/products/system-backup/');
+      const data = res.data;
+      
+      const wb = XLSX.utils.book_new();
+
+      // Helper to add sheet
+      const addSheet = (name, jsonData) => {
+        if (!jsonData || jsonData.length === 0) return;
+        // Flatten data if needed or just dump generic JSON
+        const ws = XLSX.utils.json_to_sheet(jsonData);
+        XLSX.utils.book_append_sheet(wb, ws, name);
+      };
+
+      // 1. Green Coffee
+      const greenData = data.green_coffee.map(i => ({
+        ID: i.id,
+        Name: i.name,
+        Total_Weight: i.total_weight,
+        Total_Value: i.total_value
+      }));
+      addSheet("Green Coffee", greenData);
+
+      // 2. Roasted Inventory
+      const roastedData = data.roasted_inventory.map(i => ({
+        ID: i.id,
+        Name: i.coffee_name,
+        Roast_Level: i.roast_level,
+        Weight: i.total_weight,
+        Value: i.total_value
+      }));
+      addSheet("Roasted Inventory", roastedData);
+
+      // 3. Blended Inventory
+      const blendedData = data.blended_inventory.map(i => ({
+        ID: i.id,
+        Blend_Name: i.blend_name,
+        Weight: i.total_weight,
+        Value: i.total_value
+      }));
+      addSheet("Blended Inventory", blendedData);
+
+      // 4. Flavors
+      const flavorData = data.flavors.map(i => ({
+        ID: i.id,
+        Name: i.name,
+        Weight: i.total_weight,
+        Value: i.total_value
+      }));
+      addSheet("Flavors", flavorData);
+
+      // 5. Customers
+      const custData = data.customers.map(c => ({
+        ID: c.id,
+        Name: c.name,
+        Phone: c.phone,
+        Balance: c.balance,
+        Opening_Balance: c.opening_balance
+      }));
+      addSheet("Customers", custData);
+
+      // 6. Sales Orders (Simplified)
+      const salesData = data.sales_orders.map(s => ({
+        ID: s.id,
+        Date: s.date,
+        Customer: s.customer_name,
+        Total: s.total_amount,
+        Paid: s.paid_amount,
+        Debt: s.remaining_debt,
+        Status: s.status
+      }));
+      addSheet("Sales Orders", salesData);
+
+      // Generate File
+      const dateStr = new Date().toISOString().split('T')[0];
+      XLSX.writeFile(wb, `Patria_Full_Backup_${dateStr}.xlsx`);
+      
+      showToast(lang === 'ar' ? 'تم تحميل النسخة الاحتياطية' : 'Backup downloaded successfully', 'success');
+
+    } catch (err) {
+      console.error(err);
+      showToast(lang === 'ar' ? 'فشل النسخ الاحتياطي' : 'Backup failed', 'error');
+    } finally {
+      setBackingUp(false);
+    }
   };
 
   if (loading) {
@@ -143,21 +237,24 @@ const Home = ({ lang }) => {
             </p>
           </div>
 
-          {/* Quick Actions */}
+          {/* Quick Actions & Backup */}
           <div className="flex gap-3">
+             {/* BACKUP BUTTON */}
+            <button 
+              onClick={handleBackup} 
+              disabled={backingUp}
+              className="group bg-blue-600 text-white px-6 py-4 rounded-2xl font-black hover:bg-blue-700 shadow-xl hover:shadow-2xl transition-all transform hover:scale-105 flex items-center gap-3"
+            >
+              {backingUp ? <i className="fas fa-spinner fa-spin text-xl"></i> : <i className="fas fa-cloud-download-alt text-xl"></i>}
+              <span>{lang === 'ar' ? 'نسخ احتياطي' : 'Backup'}</span>
+            </button>
+
             <Link 
               to="/new-sale" 
               className="group bg-gradient-to-r from-[#556B2F] to-green-600 text-white px-8 py-4 rounded-2xl font-black hover:from-green-600 hover:to-[#556B2F] shadow-xl hover:shadow-2xl transition-all transform hover:scale-105 flex items-center gap-3"
             >
               <i className="fas fa-plus-circle text-xl"></i>
               <span>{lang === 'ar' ? 'بيع جديد' : 'New Sale'}</span>
-            </Link>
-            <Link 
-              to="/blends" 
-              className="group bg-gradient-to-r from-[#3E2723] to-[#4a312d] text-white px-8 py-4 rounded-2xl font-black hover:from-[#4a312d] hover:to-[#3E2723] shadow-xl hover:shadow-2xl transition-all transform hover:scale-105 flex items-center gap-3"
-            >
-              <i className="fas fa-flask text-xl"></i>
-              <span>{lang === 'ar' ? 'بدء إنتاج' : 'Produce'}</span>
             </Link>
           </div>
         </div>

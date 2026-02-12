@@ -5,7 +5,9 @@ from .views import (
     BlendedInventoryListView, roast_coffee, RoastedInventoryListView, inventory_costs_report, 
     update_physical_balance, FlavorTypeView, FlavorBatchCreateView, settle_flavor_payment,
     settle_customer_payment, create_sale, customer_list, financial_dashboard,
-        dashboard_summary, create_roast_recipe, RoastRecipeListView, roasted_item_detail,  add_initial_balance
+        dashboard_summary, create_roast_recipe, RoastRecipeListView, roasted_item_detail,  
+        add_initial_balance, customer_balance_report, sales_product_report, update_customer_opening,
+        full_system_backup, get_available_dates
 
 )
 
@@ -33,10 +35,11 @@ urlpatterns = [
     path('create-roast-recipe/', create_roast_recipe, name='create-roast-recipe'),
     path('roasted-inventory/<int:pk>/', roasted_item_detail, name='roasted-detail'),
     path('add-initial-balance/', add_initial_balance, name='add-initial-balance'),
-
-
-
-
+    path('reports/customer-balance/', customer_balance_report, name='customer-balance-report'),
+    path('reports/sales-product/', sales_product_report, name='sales-product-report'),
+    path('reports/available-dates/', get_available_dates, name='available-dates'),
+    path('customers/update-opening/', update_customer_opening, name='update-customer-opening'),
+    path('system-backup/', full_system_backup, name='system-backup'),
 
 ]
 

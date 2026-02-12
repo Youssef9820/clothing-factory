@@ -163,8 +163,11 @@ class Customer(models.Model):
     name = models.CharField(max_length=255)
     phone = models.CharField(max_length=20, blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
-
-
+# Manual starting balance (Debt before system usage)
+    opening_balance = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    # The date this opening balance applies from
+    opening_balance_date = models.DateField(null=True, blank=True)
+    
     @property
     def total_purchases(self):
         return sum(order.total_amount for order in self.orders.all())
@@ -201,6 +204,8 @@ class SalesOrder(models.Model):
         ('green', 'Green Coffee'),
         ('blended', 'Blended Coffee'),
         ('roasted', 'Roasted Coffee'),
+        ('flavor', 'Flavor'),
+        ('mixed', 'Mixed Order'),
     ]
 
     customer = models.ForeignKey(Customer, on_delete=models.CASCADE, related_name='orders')
@@ -219,6 +224,7 @@ class SalesOrder(models.Model):
     # FIFO & Accounting Fields
     total_fifo_cost = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     profit = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    discount_amount = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     status = models.CharField(max_length=10, choices=PAYMENT_STATUS, default='credit')
 
     @property
@@ -295,6 +301,27 @@ class SalesOrderRoastedUsage(models.Model):
     cost_at_sale = models.DecimalField(max_digits=10, decimal_places=2)
 
     def __str__(self):
-        return f"{self.weight_used}kg of {self.roasted_inventory} for INV-{self.sales_order.id}"   
-    
-     
+        return f"{self.weight_used}kg of {self.roasted_inventory} for INV-{self.sales_order.id}"
+
+# NEW: Track Blended sales separately
+class SalesOrderBlendedUsage(models.Model):
+    """Tracks which specific blended inventory was sold"""
+    sales_order = models.ForeignKey('SalesOrder', on_delete=models.CASCADE, related_name='blended_usages')
+    blended_inventory = models.ForeignKey('BlendedInventory', on_delete=models.CASCADE)
+    weight_used = models.DecimalField(max_digits=10, decimal_places=3)
+    cost_at_sale = models.DecimalField(max_digits=10, decimal_places=2)
+
+    def __str__(self):
+        return f"{self.weight_used}kg of {self.blended_inventory.blend.name} for INV-{self.sales_order.id}"
+
+
+# NEW: Track Flavor sales separately  
+class SalesOrderFlavorUsage(models.Model):
+    """Tracks which specific flavor was sold"""
+    sales_order = models.ForeignKey('SalesOrder', on_delete=models.CASCADE, related_name='flavor_usages')
+    flavor_type = models.ForeignKey('FlavorType', on_delete=models.CASCADE)
+    weight_used = models.DecimalField(max_digits=10, decimal_places=3)
+    cost_at_sale = models.DecimalField(max_digits=10, decimal_places=2)
+
+    def __str__(self):
+        return f"{self.weight_used}kg of {self.flavor_type.name} for INV-{self.sales_order.id}"

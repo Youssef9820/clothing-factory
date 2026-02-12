@@ -20,6 +20,7 @@ import Flavors from './pages/Flavors';
 import Customers from './pages/Customers';
 import NewSale from './pages/NewSale';
 import SalesHistory from './pages/SalesHistory';
+import Balances from './pages/Balances';
 
 const App = () => {
   // Get auth state and logout function
@@ -150,8 +151,8 @@ const App = () => {
               <i className="fa-solid fa-cart-plus text-green-500"></i> {lang === 'ar' ? 'عملية بيع' : 'New Sale'}
             </Link>
 
-            <Link to="/sales-history" onClick={() => setIsSidebarOpen(false)} className="p-4 hover:bg-gray-100 rounded-xl font-bold flex items-center gap-3 border-l-4 border-[#3E2723]">
-              <i className="fa-solid fa-clock-rotate-left text-[#3E2723]"></i> {lang === 'ar' ? 'سجل المبيعات' : 'Sales History'}
+           <Link to="/balances" onClick={() => setIsSidebarOpen(false)} className="p-4 hover:bg-gray-100 rounded-xl font-bold flex items-center gap-3 border-l-4 border-teal-600">
+              <i className="fa-solid fa-scale-balanced text-teal-600"></i> {lang === 'ar' ? 'الأرصدة' : 'Balances'}
             </Link>
 
           </div>
@@ -193,6 +194,7 @@ const App = () => {
             <Route path="/customers" element={<Customers lang={lang} />} />
             <Route path="/new-sale" element={<NewSale lang={lang} />} />
             <Route path="/sales-history" element={<SalesHistory lang={lang} />} />
+            <Route path="/balances" element={<Balances lang={lang} />} />
           </Route>
         </Route>
 
