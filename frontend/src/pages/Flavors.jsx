@@ -149,6 +149,9 @@ const App = () => {
     total_cost: "",
     paid_amount: "",
   });
+// --- Opening Stock State ---
+  const [initBalModal, setInitBalModal] = useState({ isOpen: false, item: null });
+  const [initBalData, setInitBalData] = useState({ weight: '', price: '', date: new Date().toISOString().split('T')[0] });
 
   useEffect(() => {
     localStorage.setItem('patria_lang', lang);
@@ -307,6 +310,54 @@ try {
     }
   };
 
+  const submitInitialBalance = async (e) => {
+    e.preventDefault();
+    if (!initBalData.weight || !initBalData.price) return;
+
+    try {
+      setLoading(true);
+      await api.post('/api/products/add-initial-balance/', {
+        type: 'flavor',
+        id: initBalModal.item.id,
+        weight: initBalData.weight,
+        price_per_kg: initBalData.price,
+        date: initBalData.date
+      });
+      
+      showToast(lang === 'ar' ? 'تم إضافة الرصيد الافتتاحي بنجاح' : 'Opening stock added successfully', 'success');
+      setInitBalModal({ isOpen: false, item: null });
+      setInitBalData({ weight: '', price: '', date: new Date().toISOString().split('T')[0] });
+      fetchData();
+    } catch (err) {
+      showToast(lang === 'ar' ? 'فشل إضافة الرصيد' : 'Failed to add stock', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+const handleOpenInitBal = (typeItem) => {
+    // Check if this flavor type already has an opening stock batch
+    // We look inside the batches array attached to the FlavorType
+    const existingBatch = typeItem.batches?.find(b => b.is_opening_stock);
+
+    if (existingBatch) {
+      // Pre-fill data with existing values
+      setInitBalData({
+        weight: existingBatch.weight_kg, 
+        price: existingBatch.price_per_kg,
+        date: existingBatch.date
+      });
+    } else {
+      // Reset to empty for new entry
+      setInitBalData({ 
+        weight: '', 
+        price: '', 
+        date: new Date().toISOString().split('T')[0] 
+      });
+    }
+
+    setInitBalModal({ isOpen: true, item: typeItem });
+  };
   const updatePrice = (field, value) => {
     const val = value === '' ? '' : parseFloat(value) || 0;
     let updated = { ...newBatch, [field]: value };
@@ -394,10 +445,17 @@ try {
                         <td className="px-6 py-5 font-bold text-[#3E2723]">{type.name}</td>
                         <td className="px-6 py-5 font-black text-xl text-gray-700">{type.total_weight || 0} kg</td>
                         <td className="px-6 py-5 font-bold text-[#556B2F]">{type.total_value || 0} EGP</td>
-                        <td className="px-6 py-5">
+                        <td className="px-6 py-5 flex items-center justify-center gap-2">
+<button 
+                            onClick={() => handleOpenInitBal(type)}
+                            className="bg-purple-100 text-purple-600 px-3 py-2 rounded-lg font-bold hover:bg-purple-600 hover:text-white transition-all shadow-sm"                            title={lang === 'ar' ? 'رصيد أول المدة' : 'Opening Stock'}
+                          >
+                            <i className="fa-solid fa-box-archive"></i>
+                          </button>
+
                           <button 
                             onClick={() => setExpandedRows({...expandedRows, [type.id]: !expandedRows[type.id]})} 
-                            className="bg-[#F3F4F6] px-4 py-2 rounded-lg font-bold border hover:bg-[#3E2723] hover:text-white transition-all duration-300 hover:scale-105"
+                            className="bg-[#F3F4F6] px-4 py-2 rounded-lg font-bold border hover:bg-[#3E2723] hover:text-white transition-all duration-300 hover:scale-105 shadow-sm"
                           >
                             {expandedRows[type.id] ? t.close : t.details}
                           </button>
@@ -430,15 +488,33 @@ try {
                                         <th className="pb-3 text-center px-2">{t.remaining}</th>
                                       </tr>
                                     </thead>
-                                    <tbody>
-  {type.batches && type.batches.map((batch, index) => {
+<tbody>
+  {type.batches && [...type.batches]
+    .sort((a, b) => {
+      // 1. Initial Balance always on top
+      if (a.is_opening_stock && !b.is_opening_stock) return -1;
+      if (!a.is_opening_stock && b.is_opening_stock) return 1;
+      // 2. Then sort by date
+      return new Date(b.date) - new Date(a.date);
+    })
+    .map((batch, index) => {
     const remainingDebt = parseFloat(batch.total_cost) - parseFloat(batch.paid_amount);
     const currentValue = parseFloat(batch.weight_kg) * parseFloat(batch.price_per_kg);
+    const isOpening = batch.is_opening_stock;
     
     return (
       <React.Fragment key={index}>
-        <tr className="border-t hover:bg-gray-50 transition-colors">
-          <td className="py-4 px-2 text-start text-gray-600 font-medium">{batch.date}</td>
+        <tr className={`border-t transition-colors ${isOpening ? 'bg-purple-50 hover:bg-purple-100' : 'hover:bg-gray-50'}`}>
+          <td className="py-4 px-2 text-start text-gray-600 font-medium">
+            <div className="flex flex-col gap-1">
+              <span>{batch.date}</span>
+              {isOpening && (
+                <span className="bg-purple-600 text-white text-[9px] px-2 py-0.5 rounded-full font-bold w-fit">
+                  {lang === 'ar' ? 'رصيد أول المدة' : 'Opening Stock'}
+                </span>
+              )}
+            </div>
+          </td>
           <td className="py-4 px-2 text-center">
             <div className="font-bold text-[#556B2F]">{batch.weight_kg} kg</div>
             <div className="text-[10px] text-gray-400">{lang === 'ar' ? 'متبقي من الشحنة' : 'Remaining in Stock'}</div>
@@ -746,7 +822,96 @@ try {
           </div>
         </div>
       )}
+{/* MODAL 4: OPENING STOCK (INITIAL BALANCE) */}
+      {initBalModal.isOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-fade-in">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden animate-scale-in">
+            <div className="bg-purple-700 p-5 text-white flex justify-between items-center">
+              <h3 className="font-bold text-xl flex items-center gap-2">
+                <i className="fa-solid fa-box-archive"></i>
+                {lang === 'ar' ? 'إضافة رصيد أول المدة' : 'Add Opening Stock'}
+              </h3>
+              <button
+                onClick={() => setInitBalModal({ isOpen: false, item: null })}
+                className="text-2xl hover:scale-110 transition-transform"
+              >
+                &times;
+              </button>
+            </div>
+            
+            <form onSubmit={submitInitialBalance} className="p-8 space-y-4">
+              <div className="bg-purple-50 p-4 rounded-xl border border-purple-100 text-center">
+                <p className="text-xs font-bold text-purple-400 uppercase mb-1">
+                  {lang === 'ar' ? 'الصنف' : 'Item'}
+                </p>
+                <p className="text-lg font-black text-purple-900">
+                  {initBalModal.item?.name}
+                </p>
+              </div>
 
+              <div>
+                <label className="block text-xs font-bold text-gray-500 uppercase mb-1">
+                  {lang === 'ar' ? 'تاريخ الرصيد' : 'Date'}
+                </label>
+                <input 
+                  type="date" 
+                  required
+                  className="w-full p-3 border-2 border-gray-200 rounded-xl font-bold focus:border-purple-500 focus:ring-0 outline-none transition-all"
+                  value={initBalData.date}
+                  onChange={e => setInitBalData({...initBalData, date: e.target.value})}
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-gray-500 uppercase mb-1">
+                    {lang === 'ar' ? 'الوزن (كجم)' : 'Weight (KG)'}
+                  </label>
+                  <input 
+                    type="number" 
+                    step="0.001"
+                    required
+                    placeholder="0.00"
+                    className="w-full p-3 border-2 border-gray-200 rounded-xl font-bold focus:border-purple-500 outline-none transition-all"
+                    value={initBalData.weight}
+                    onChange={e => setInitBalData({...initBalData, weight: e.target.value})}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-500 uppercase mb-1">
+                    {lang === 'ar' ? 'السعر / كجم' : 'Price / KG'}
+                  </label>
+                  <input 
+                    type="number" 
+                    step="0.01"
+                    required
+                    placeholder="0.00"
+                    className="w-full p-3 border-2 border-gray-200 rounded-xl font-bold focus:border-purple-500 outline-none transition-all"
+                    value={initBalData.price}
+                    onChange={e => setInitBalData({...initBalData, price: e.target.value})}
+                  />
+                </div>
+              </div>
+
+              <div className="bg-gray-50 p-3 rounded-lg flex justify-between items-center text-sm font-bold text-gray-600">
+                <span>{lang === 'ar' ? 'الإجمالي:' : 'Total Value:'}</span>
+                <span className="text-purple-700 text-lg">
+                  {((parseFloat(initBalData.weight) || 0) * (parseFloat(initBalData.price) || 0)).toFixed(2)} EGP
+                </span>
+              </div>
+
+              <button 
+                type="submit" 
+                disabled={loading}
+                className="w-full bg-purple-600 hover:bg-purple-800 text-white py-4 rounded-xl font-black shadow-lg hover:shadow-xl transition-all flex items-center justify-center gap-2 mt-4 hover:scale-105"
+              >
+                {loading ? <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div> : <i className="fa-solid fa-save"></i>}
+                {lang === 'ar' ? 'حفظ الرصيد' : 'Save Balance'}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
       <style>{`
         @keyframes fade-in {
           from { opacity: 0; }

@@ -1,6 +1,6 @@
 import decimal
 from django.db import transaction
-from django.db.models import Sum
+from django.db.models import Sum, Count
 from django.db.models.functions import TruncMonth
 from rest_framework import generics
 from rest_framework.decorators import api_view, permission_classes
@@ -12,7 +12,7 @@ from .models import (
     ProductionLog, RoastedInventory, RoastingLog, FlavorType, FlavorBatch,
     FlavorPayment, SalesOrderBatchUsage, Customer, SalesOrder, SalesPayment, 
     RoastIngredientUsage, RoastRecipe, RoastRecipeIngredient, 
-    SalesOrderRoastedUsage, ProductionIngredientUsage
+    SalesOrderRoastedUsage, ProductionIngredientUsage, ProductionFlavorUsage
 )
 
 from .serializers import (
@@ -425,6 +425,8 @@ def customer_list(request):
 
 # --- Reporting Views ---
 
+# views.py
+
 @api_view(['GET'])
 def inventory_costs_report(request):
     inv_type = request.query_params.get('type', 'green')
@@ -440,55 +442,114 @@ def inventory_costs_report(request):
         items = FlavorType.objects.all()
 
     for item in items:
-        t_prod = 0
-        t_sales = 0
+        # Defaults
+        opening_qty = 0
+        opening_c = 0
+        added_qty = 0  # Purchases or Production
+        added_c = 0
+        
+        t_prod_usage = 0
+        t_sales_usage = 0
         
         if inv_type == 'green':
             name = item.name
+            
+            # 1. Opening Stock (Batches marked as opening)
+            op_batches = item.batches.filter(is_opening_stock=True)
+            opening_qty = sum(b.weight_kg for b in op_batches) + sum(u.weight_used for b in op_batches for u in b.roastingredientusage_set.all()) + sum(u.weight_used for b in op_batches for u in b.sales_usages.all())
+            opening_c = sum(b.total_cost for b in op_batches)
+
+            # 2. Purchases (Batches NOT marked as opening)
+            pur_batches = item.batches.filter(is_opening_stock=False)
+            added_qty = sum(b.weight_kg for b in pur_batches) + sum(u.weight_used for b in pur_batches for u in b.roastingredientusage_set.all()) + sum(u.weight_used for b in pur_batches for u in b.sales_usages.all())
+            added_c = sum(b.total_cost for b in pur_batches)
+
+            # Usages
             for b in item.batches.all():
-                # Green used in Roasting (via RoastIngredientUsage)
-                t_prod += sum(u.weight_used for u in b.roastingredientusage_set.all())
-                # Green sold directly
-                t_sales += sum(u.weight_used for u in b.sales_usages.all())
-        
+                t_prod_usage += sum(u.weight_used for u in b.roastingredientusage_set.all())
+                t_sales_usage += sum(u.weight_used for u in b.sales_usages.all())
+
+        elif inv_type == 'flavor':
+            name = item.name
+            
+            # 1. Opening Stock
+            op_batches = item.flavor_batches.filter(is_opening_stock=True)
+            # We must reconstruct original weight by adding back usage
+            # Note: ProductionIngredientUsage doesn't link to FlavorBatch directly in simple models, 
+            # but if you track it simply:
+            current_op_weight = sum(b.weight_kg for b in op_batches)
+            # Simplified: For flavors, we might just take current total_cost of opening batches
+            opening_qty = current_op_weight # (Approximate if we don't strictly track batch usage for flavors)
+            opening_c = sum(b.total_cost for b in op_batches)
+
+            # 2. Purchases
+            pur_batches = item.flavor_batches.filter(is_opening_stock=False)
+            added_qty = sum(b.weight_kg for b in pur_batches)
+            added_c = sum(b.total_cost for b in pur_batches)
+
+            t_prod_usage = sum(u.weight_used for u in ProductionFlavorUsage.objects.filter(flavor_batch__flavor_type=item))
+            t_sales_usage = 0
+            book_bal = item.total_weight
+            total_usage = t_prod_usage + t_sales_usage
+            
+            # Total ever in system
+            total_input = book_bal + total_usage
+            
+            # If we assume Added_Qty (Production) is known, then Opening = Total_Input - Production
+            if inv_type == 'flavor':
+                 # Flavors are bought, so added_qty is Purchases
+                 # We can use the batches to split
+                 pass # Logic above is okay-ish, but let's stick to the mathematical total for consistency if needed.
+
         elif inv_type == 'blended':
             name = item.blend.name
-            # Blended is final product
-            t_prod = 0
-            t_sales = sum(o.weight_kg for o in SalesOrder.objects.filter(product_type='blended', blend=item.blend))
+            t_prod_usage = 0
+            t_sales_usage = sum(o.weight_kg for o in SalesOrder.objects.filter(product_type='blended', blend=item.blend))
+            
+            # Production (Added Qty)
+            added_qty = sum(log.weight_produced for log in item.blend.production_runs.all())
+            added_c = sum(log.total_cost for log in item.blend.production_runs.all())
+            
+            # Opening = (Ending + Usage) - Production
+            book_bal = item.total_weight
+            opening_qty = (book_bal + t_sales_usage) - added_qty
+            # Cost logic is complex for blended opening, usually 0 unless migration
+            opening_c = 0 
 
         elif inv_type in ['light', 'medium', 'dark', 'specialty']:
             name = f"{item.coffee_type.name}"
-            # Roasted used in Blending (via ProductionIngredientUsage)
-            t_prod = sum(u.weight_used for u in item.productioningredientusage_set.all())
-            # Roasted sold directly
-            t_sales = sum(u.weight_used for u in item.salesorderroastedusage_set.all())
+            t_prod_usage = sum(u.weight_used for u in item.productioningredientusage_set.all())
+            t_sales_usage = sum(u.weight_used for u in item.salesorderroastedusage_set.all())
+            
+            # Production (Added Qty) from Roasting Logs
+            # We need to find logs that produced THIS item
+            logs = RoastingLog.objects.filter(coffee_type=item.coffee_type, roast_level=item.roast_level)
+            added_qty = sum(l.output_weight for l in logs)
+            # Value of roasted addition is harder to get from logs directly without recalculating
+            # simplified:
+            added_c = 0 
+            
+            book_bal = item.total_weight
+            opening_qty = (book_bal + t_prod_usage + t_sales_usage) - added_qty
+            opening_c = 0
 
-        else: # flavors
-            name = item.name
-            # Flavors used in Blending (via ProductionIngredientUsage)
-            t_prod = sum(u.weight_used for u in ProductionIngredientUsage.objects.filter(flavor_type=item))
-            t_sales = sum(u.weight_used for u in item.flavor_batches.all())
-
-        usage_total = t_prod + t_sales
-        book_bal = item.total_weight
-        opening_qty = book_bal + usage_total
+        # --- Final Compilation ---
+        # For Green/Flavor, we calculated detailed Opening vs Added.
+        # For others, we used backtrack.
         
-        avg_p = (item.total_value / book_bal) if book_bal > 0 else 0
-        if book_bal == 0 and usage_total > 0:
-             avg_p = 0 
-
-        opening_c = item.total_value + (usage_total * avg_p)
-
+        usage_total = t_prod_usage + t_sales_usage
+        
         report_data.append({
             'id': item.id,
             'name': name,
             'opening_stock': opening_qty,
             'opening_cost': opening_c,
+            'added_qty': added_qty,  
+            'added_cost': added_c,    
             'usage_qty': usage_total,
-            'prod_usage': t_prod,    
-            'sales_usage': t_sales,  
-            'book_balance': book_bal,
+            'prod_usage': t_prod_usage,    
+            'sales_usage': t_sales_usage,  
+            'book_balance': item.total_weight,
             'physical_balance': item.physical_balance,
             'ending_cost': item.total_value,
         })
@@ -639,3 +700,193 @@ def roasted_item_detail(request, pk):
         })
     except RoastedInventory.DoesNotExist:
         return Response({"error": "Not found"}, status=404)
+
+# --- INITIAL BALANCE / OPENING STOCK ---
+
+@api_view(['POST'])
+@transaction.atomic
+def add_initial_balance(request):
+    """
+    Adds OR Updates Opening Stock.
+    If an opening stock batch exists, it updates it. Otherwise, it creates one.
+    """
+    p_type = request.data.get('type') # 'green', 'roasted', 'blended', 'flavor'
+    p_id = request.data.get('id')
+    weight = decimal.Decimal(request.data.get('weight', 0))
+    price_per_kg = decimal.Decimal(request.data.get('price_per_kg', 0))
+    date_val = request.data.get('date')
+
+    if weight <= 0:
+        return Response({"error": "Weight must be positive"}, status=400)
+
+    total_val = weight * price_per_kg
+
+    if p_type == 'green':
+        # Check if opening stock exists
+        batch = Batch.objects.filter(coffee_type_id=p_id, is_opening_stock=True).first()
+        
+        if batch:
+            # Update existing
+            batch.weight_kg = weight
+            batch.price_per_kg = price_per_kg
+            batch.total_cost = total_val
+            batch.paid_amount = total_val # Assume opening stock is fully paid
+            batch.date = date_val
+            batch.save()
+            msg = "Opening stock updated"
+        else:
+            # Create new
+            Batch.objects.create(
+                coffee_type_id=p_id,
+                date=date_val, 
+                weight_kg=weight,
+                price_per_kg=price_per_kg,
+                total_cost=total_val,
+                paid_amount=total_val,
+                is_opening_stock=True  
+            )
+            msg = "Opening stock added"
+
+    elif p_type == 'flavor':
+        batch = FlavorBatch.objects.filter(flavor_type_id=p_id, is_opening_stock=True).first()
+        
+        if batch:
+            batch.weight_kg = weight
+            batch.price_per_kg = price_per_kg
+            batch.total_cost = total_val
+            batch.paid_amount = total_val
+            batch.date = date_val
+            batch.save()
+            msg = "Flavor opening stock updated"
+        else:
+            FlavorBatch.objects.create(
+                flavor_type_id=p_id,
+                date=date_val,
+                weight_kg=weight,
+                price_per_kg=price_per_kg,
+                total_cost=total_val,
+                paid_amount=total_val,
+                is_opening_stock=True 
+            )
+            msg = "Flavor opening stock added"
+
+
+    elif p_type == 'roasted':
+        
+        roast_lvl = request.data.get('roast_level', 'medium')
+        date_val = request.data.get('date')
+        
+        try:
+            coffee = CoffeeType.objects.get(id=p_id)
+        except CoffeeType.DoesNotExist:
+            return Response({"error": "Green Coffee ID not found"}, status=404)
+
+        # 1. Get or Create the Roasted Inventory Item
+        item, created = RoastedInventory.objects.get_or_create(
+            coffee_type=coffee,
+            roast_level=roast_lvl,
+            defaults={'total_weight': 0, 'total_value': 0}
+        )
+
+        # 2. Check for existing "Opening" log (input_weight=0 marks it as Opening/Adjustment)
+        existing_log = RoastingLog.objects.filter(
+            coffee_type=coffee, 
+            roast_level=roast_lvl, 
+            input_weight=0
+        ).first()
+
+        if existing_log:
+            # UPDATE EXISTING OPENING STOCK
+            # Calculate differences
+            weight_diff = weight - existing_log.output_weight
+            
+            # For value, we assume the user is correcting the entry. 
+            # Since we don't store old price, we adjust value based on the NEW price provided.
+            # (New Value - Old Weight * New Price) effectively resets the value contribution of this log
+            old_value_estimated = existing_log.output_weight * price_per_kg
+            value_diff = total_val - old_value_estimated
+
+
+            existing_log.output_weight = weight
+            existing_log.date = date_val
+            existing_log.save()
+
+# Update Inventory
+            item.total_weight += weight_diff
+            item.total_value += value_diff
+            
+            # Safety Check: Prevent negative balances from adjustment math
+            if item.total_weight < 0: item.total_weight = 0
+            if item.total_value < 0: item.total_value = 0
+            
+            
+            msg = "Roasted opening stock updated"
+        else:
+            # CREATE NEW OPENING STOCK
+            # input_weight=0 ensures we know this didn't consume green coffee
+            RoastingLog.objects.create(
+                coffee_type=coffee,
+                roast_level=roast_lvl,
+                input_weight=0, 
+                output_weight=weight,
+                loss_percentage=0,
+                date=date_val
+            )
+            
+            item.total_weight += weight
+            # FIXED: Used total_val instead of total_value_added
+            item.total_value += total_val
+            msg = "Roasted opening stock added"
+        item.save()
+        msg = "Roasted inventory adjusted"
+
+    elif p_type == 'blended':
+        # p_id is interpreted as the BLEND ID here
+        try:
+            blend = Blend.objects.get(id=p_id)
+        except Blend.DoesNotExist:
+            return Response({"error": "Blend not found"}, status=404)
+
+        item, _ = BlendedInventory.objects.get_or_create(blend=blend)
+        
+        # Check for existing "Opening" log (identified by having NO ingredients used)
+        # We assume if a log has 0 ingredients, it's a manual adjustment/opening stock
+        existing_log = ProductionLog.objects.filter(blend=blend).annotate(
+            ing_count=Count('ingredient_usages')
+        ).filter(ing_count=0).first()
+
+        if existing_log:
+            # UPDATE EXISTING
+            weight_diff = weight - existing_log.weight_produced
+            value_diff = total_val - existing_log.total_cost
+
+            existing_log.weight_produced = weight
+            existing_log.total_cost = total_val
+            existing_log.date = date_val
+            existing_log.save()
+
+            item.total_weight += weight_diff
+            item.total_value += value_diff
+            msg = "Blended opening stock updated"
+        else:
+            # CREATE NEW
+            ProductionLog.objects.create(
+                blend=blend,
+                date=date_val,
+                weight_produced=weight,
+                total_cost=total_val
+            )
+            item.total_weight += weight
+            item.total_value += total_val
+            msg = "Blended opening stock added"
+        
+        # Safety Check
+        if item.total_weight < 0: item.total_weight = 0
+        if item.total_value < 0: item.total_value = 0
+        
+        item.save()
+
+    else:
+        return Response({"error": "Invalid Type"}, status=400)
+
+    return Response({'status': 'success', 'message': msg})

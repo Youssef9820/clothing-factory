@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import api from '../api';
-
+import * as XLSX from 'xlsx';
+import './SalesHistory.css';
 
 const SalesHistory = ({ lang }) => {
   const [orders, setOrders] = useState([]);
@@ -9,6 +10,15 @@ const SalesHistory = ({ lang }) => {
   const [paymentAmount, setPaymentAmount] = useState({});
   const [processingPayment, setProcessingPayment] = useState(null);
   const [toast, setToast] = useState(null);
+  
+  // Filter States
+  const [dateFilter, setDateFilter] = useState('all');
+  const [customRange, setCustomRange] = useState({ 
+    start: new Date().toISOString().split('T')[0], 
+    end: new Date().toISOString().split('T')[0] 
+  });
+  const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth());
+  const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
   const [sortBy, setSortBy] = useState('date-desc');
@@ -35,11 +45,211 @@ const SalesHistory = ({ lang }) => {
     setTimeout(() => setToast(null), 4000);
   };
 
+  // --- Helper Functions ---
+  const getProductName = (order) => {
+    const typeNames = {
+      'green': lang === 'ar' ? 'بن أخضر' : 'Green Coffee',
+      'roasted': lang === 'ar' ? 'بن محمص' : 'Roasted Coffee',
+      'blended': lang === 'ar' ? 'توليفة' : 'Blended',
+      'flavor': lang === 'ar' ? 'نكهات' : 'Flavor'
+    };
+    return typeNames[order.product_type] || order.product_type;
+  };
+
+  // Format Item Name with Type/Roast Level
+  const formatItemName = (name, type, roastLevel) => {
+    if (!name) return '';
+    
+    const cleanType = (type || '').toLowerCase();
+
+    // 1. Green
+    if (cleanType === 'green') {
+      const suffix = lang === 'ar' ? 'أخضر' : 'Green';
+      return `${name} (${suffix})`;
+    }
+    
+    // 2. Roasted
+    if (cleanType === 'roasted') {
+      let levelName = roastLevel;
+      if (roastLevel === 'light') levelName = lang === 'ar' ? 'فاتح' : 'Light';
+      else if (roastLevel === 'medium') levelName = lang === 'ar' ? 'وسط' : 'Medium';
+      else if (roastLevel === 'dark') levelName = lang === 'ar' ? 'غامق' : 'Dark';
+      else if (roastLevel === 'specialty') levelName = 'Specialty';
+      
+      const suffix = lang === 'ar' ? 'محمص' : 'Roasted';
+      return `${name} (${suffix}-${levelName || ''})`;
+    }
+
+    // 3. Blended
+    if (cleanType === 'blended') {
+      const suffix = lang === 'ar' ? 'توليفة' : 'Blended';
+      return `${name} (${suffix})`;
+    }
+
+    // 4. Flavor
+    if (cleanType === 'flavor') {
+      const suffix = lang === 'ar' ? 'نكهة' : 'Flavor';
+      return `${name} (${suffix})`;
+    }
+
+    // 5. Other (legacy mixed items - show as is)
+    return name;
+  };
+
+  // Filtering and sorting
+  const filteredOrders = useMemo(() => {
+    let data = orders;
+    const today = new Date().toISOString().split('T')[0];
+
+    // Date Filter
+    if (dateFilter === 'today') {
+      data = data.filter(o => o.date === today);
+    } else if (dateFilter === 'month') {
+      data = data.filter(o => {
+        const d = new Date(o.date);
+        return d.getMonth() === selectedMonth && d.getFullYear() === selectedYear;
+      });
+    } else if (dateFilter === 'custom') {
+      data = data.filter(o => o.date >= customRange.start && o.date <= customRange.end);
+    }
+
+    // Search Filter
+    if (searchTerm) {
+      const lowerTerm = searchTerm.toLowerCase();
+      data = data.filter(o => 
+        o.customer_name.toLowerCase().includes(lowerTerm) || 
+        o.id.toString().includes(lowerTerm) ||
+        (o.product_type && o.product_type.toLowerCase().includes(lowerTerm))
+      );
+    }
+
+    // Status Filter
+    if (filterStatus !== 'all') {
+      data = data.filter(o => o.status === filterStatus);
+    }
+
+    // Sorting
+    return data.sort((a, b) => {
+      switch (sortBy) {
+        case 'date-desc': return b.id - a.id;
+        case 'date-asc': return a.id - b.id;
+        case 'total-desc': return parseFloat(b.total_amount) - parseFloat(a.total_amount);
+        case 'total-asc': return parseFloat(a.total_amount) - parseFloat(b.total_amount);
+        case 'profit-desc': return parseFloat(b.profit) - parseFloat(a.profit);
+        case 'debt-desc': return parseFloat(b.remaining_debt) - parseFloat(a.remaining_debt);
+        default: return 0;
+      }
+    });
+  }, [orders, dateFilter, customRange, selectedMonth, selectedYear, searchTerm, filterStatus, sortBy]);
+
+  // Excel Export - FIXED VERSION
+  const handleExportExcel = () => {
+    const tableData = [];
+    
+    filteredOrders.forEach(order => {
+      const items = order.order_items && order.order_items.length > 0 
+        ? order.order_items 
+        : [{ name: getProductName(order), type: order.product_type, weight: order.weight_kg }];
+
+      const orderAvgPrice = order.weight_kg > 0 ? (order.total_amount / order.weight_kg) : 0;
+      
+      items.forEach((item, index) => {
+        const displayName = formatItemName(item.name || getProductName(order), item.type || order.product_type, item.roast_level);
+
+        tableData.push({
+          invoice_id: index === 0 ? `INV-${order.id}` : '', // Only show invoice ID on first item
+          date: index === 0 ? order.date : '', // Only show date on first item
+          customer: index === 0 ? order.customer_name : '', // Only show customer on first item
+          item_name: displayName,
+          type: item.type || order.product_type,
+          weight: parseFloat(item.weight || 0).toFixed(3),
+          price: orderAvgPrice.toFixed(2),
+          total: index === 0 ? parseFloat(order.total_amount).toFixed(2) : '',
+          paid: index === 0 ? parseFloat(order.paid_amount).toFixed(2) : '',
+          debt: index === 0 ? parseFloat(order.remaining_debt).toFixed(2) : '',
+          profit: index === 0 ? parseFloat(order.profit).toFixed(2) : '' // Add profit column
+        });
+      });
+    });
+
+    const ws = XLSX.utils.json_to_sheet([]);
+
+    // Title based on filter
+    let titleText = "Sales Report";
+    if (lang === 'ar') {
+      if (dateFilter === 'today') titleText = `رصيد حساب المبيعات عن يوم ${new Date().toLocaleDateString('ar-EG')}`;
+      else if (dateFilter === 'month') {
+        const monthName = new Date(selectedYear, selectedMonth).toLocaleDateString('ar-EG', { month: 'long', year: 'numeric' });
+        titleText = `رصيد حساب المبيعات عن شهر ${monthName}`;
+      }
+      else if (dateFilter === 'custom') titleText = `رصيد حساب المبيعات عن الفترة من ${customRange.start} إلى ${customRange.end}`;
+      else titleText = "رصيد حساب المبيعات الشامل";
+    } else {
+      if (dateFilter === 'today') titleText = `Sales Report for ${new Date().toLocaleDateString()}`;
+      else if (dateFilter === 'month') {
+        const monthName = new Date(selectedYear, selectedMonth).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+        titleText = `Sales Report for ${monthName}`;
+      }
+      else if (dateFilter === 'custom') titleText = `Sales Report from ${customRange.start} to ${customRange.end}`;
+      else titleText = "Complete Sales Report";
+    }
+
+    // Add title (merged across all columns)
+    XLSX.utils.sheet_add_aoa(ws, [[titleText]], { origin: "A1" });
+    if (!ws['!merges']) ws['!merges'] = [];
+    ws['!merges'].push({ s: { r: 0, c: 0 }, e: { r: 0, c: 10 } });
+
+    // Add headers
+    const headers = lang === 'ar' 
+      ? ["رقم الفاتورة", "التاريخ", "العملاء", "الصنف", "النوع", "الكمية", "سعر الكيلو", "الاجمالي", "الدفعات", "المتبقي", "طريقة الدفع"]
+      : ["Invoice #", "Date", "Customer", "Item", "Type", "Qty (kg)", "Price/Kg", "Total", "Paid", "Debt", "Payment Method"];
+    
+    XLSX.utils.sheet_add_aoa(ws, [headers], { origin: "A2" });
+    XLSX.utils.sheet_add_json(ws, tableData, { origin: "A3", skipHeader: true });
+
+    // Column widths
+    ws['!cols'] = [
+      { wch: 12 }, // Invoice #
+      { wch: 12 }, // Date
+      { wch: 20 }, // Customer
+      { wch: 30 }, // Item
+      { wch: 15 }, // Type
+      { wch: 10 }, // Qty
+      { wch: 12 }, // Price
+      { wch: 12 }, // Total
+      { wch: 12 }, // Paid
+      { wch: 12 }, // Debt
+      { wch: 15 }  // Payment Method
+    ];
+
+    // Apply styles to header row (green background)
+    const headerRange = XLSX.utils.decode_range(ws['!ref']);
+    for (let col = headerRange.s.c; col <= headerRange.e.c; col++) {
+      const cellAddress = XLSX.utils.encode_cell({ r: 1, c: col });
+      if (!ws[cellAddress]) continue;
+      ws[cellAddress].s = {
+        fill: { fgColor: { rgb: "2D5016" } },
+        font: { color: { rgb: "FFFFFF" }, bold: true },
+        alignment: { horizontal: "center", vertical: "center" }
+      };
+    }
+
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Sales");
+    
+    // Generate filename based on filter
+    let filename = 'Sales_Report';
+    if (dateFilter === 'today') filename += `_${new Date().toISOString().split('T')[0]}`;
+    else if (dateFilter === 'month') filename += `_${selectedYear}-${String(selectedMonth + 1).padStart(2, '0')}`;
+    else if (dateFilter === 'custom') filename += `_${customRange.start}_to_${customRange.end}`;
+    
+    XLSX.writeFile(wb, `${filename}.xlsx`);
+  };
+
   const handleSettlePayment = async (orderId) => {
     const amount = paymentAmount[orderId];
     const order = orders.find(o => o.id === orderId);
     
-    // Validation
     if (!amount || amount <= 0) {
       showToast(lang === 'ar' ? 'يرجى إدخال مبلغ صحيح' : 'Please enter a valid amount', 'error');
       return;
@@ -84,41 +294,141 @@ const SalesHistory = ({ lang }) => {
     setPaymentAmount({ ...paymentAmount, [orderId]: order.remaining_debt });
   };
 
-  // Filtering and sorting
-  const filteredOrders = orders
-    .filter(order => {
-      const matchesSearch = order.customer_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                           order.id.toString().includes(searchTerm);
-      const matchesStatus = filterStatus === 'all' || order.status === filterStatus;
-      return matchesSearch && matchesStatus;
-    })
-    .sort((a, b) => {
-      switch (sortBy) {
-        case 'date-desc': return b.id - a.id;
-        case 'date-asc': return a.id - b.id;
-        case 'total-desc': return parseFloat(b.total_amount) - parseFloat(a.total_amount);
-        case 'total-asc': return parseFloat(a.total_amount) - parseFloat(b.total_amount);
-        case 'profit-desc': return parseFloat(b.profit) - parseFloat(a.profit);
-        case 'debt-desc': return parseFloat(b.remaining_debt) - parseFloat(a.remaining_debt);
-        default: return 0;
-      }
-    });
+  const handlePrintInvoice = (order) => {
+    const printWindow = window.open('', '_blank');
+    const unitPrice = order.weight_kg > 0 ? (order.total_amount / order.weight_kg) : 0;
+    
+    const orderItems = order.order_items && order.order_items.length > 0 
+      ? order.order_items.map(i => ({
+          name: formatItemName(i.name, i.type, i.roast_level),
+          weight: i.weight,
+          price_per_kg: unitPrice,
+          total: (parseFloat(i.weight) * unitPrice).toFixed(2)
+        }))
+      : [{
+          name: formatItemName(getProductName(order), order.product_type, ''), 
+          weight: order.weight_kg,
+          price_per_kg: unitPrice,
+          total: order.total_amount
+      }];
+
+    const htmlContent = `
+      <!DOCTYPE html>
+      <html dir="rtl" lang="ar">
+      <head>
+        <title>فاتورة #${order.id}</title>
+        <style>
+          body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; padding: 20px; color: #000; }
+          .container { max-width: 210mm; margin: 0 auto; border: 1px solid #eee; padding: 40px; min-height: 297mm; }
+          .header { text-align: center; margin-bottom: 40px; border-bottom: 2px solid #000; padding-bottom: 20px; }
+          .logo { width: 100px; height: auto; filter: grayscale(100%); margin-bottom: 15px; }
+          .info-grid { display: flex; justify-content: space-between; margin-bottom: 30px; border-bottom: 1px solid #ccc; padding-bottom: 20px; }
+          .info-item { font-size: 16px; font-weight: bold; }
+          table { width: 100%; border-collapse: collapse; margin-bottom: 30px; }
+          th { border-bottom: 2px solid #000; padding: 10px; text-align: right; font-weight: bold; }
+          td { border-bottom: 1px solid #eee; padding: 10px; text-align: right; }
+          .totals { margin-left: auto; width: 300px; }
+          .total-row { display: flex; justify-content: space-between; padding: 8px 0; font-size: 16px; }
+          .final-total { border-top: 2px solid #000; border-bottom: 2px solid #000; padding: 15px 0; font-weight: 900; font-size: 20px; margin-top: 10px; }
+          .footer { text-align: center; margin-top: 50px; font-size: 12px; color: #555; border-top: 1px solid #eee; padding-top: 20px; }
+          @media print {
+            body { padding: 0; }
+            .container { border: none; padding: 0; }
+            @page { size: A4; margin: 20mm; }
+          }
+        </style>
+      </head>
+      <body>
+        <div class="container">
+          <div class="header">
+            <img src="/logo.png" class="logo" alt="Patria Coffee" />
+            <h1>فاتورة مبيعات (نسخة)</h1>
+            <h3>Patria Coffee Beans</h3>
+          </div>
+
+          <div class="info-grid">
+            <div class="info-item">رقم الفاتورة: INV-${order.id}</div>
+            <div class="info-item">التاريخ: ${order.date}</div>
+            <div class="info-item">العميل: ${order.customer_name}</div>
+          </div>
+
+          <table>
+            <thead>
+              <tr>
+                <th style="width: 40%">الصنف</th>
+                <th style="width: 20%">الوزن (كجم)</th>
+                <th style="width: 20%">متوسط السعر</th>
+                <th style="width: 20%">الإجمالي</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${orderItems.map(item => `
+                <tr>
+                  <td>${item.name}</td>
+                  <td>${parseFloat(item.weight).toFixed(3)}</td>
+                  <td>${parseFloat(item.price_per_kg).toFixed(2)}</td>
+                  <td>${parseFloat(item.total).toFixed(2)}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+
+          <div class="totals">
+            <div class="total-row final-total">
+              <span>الإجمالي النهائي:</span>
+              <span>${parseFloat(order.total_amount).toFixed(2)}</span>
+            </div>
+            <div class="total-row">
+              <span>المدفوع:</span>
+              <span>${parseFloat(order.paid_amount).toFixed(2)}</span>
+            </div>
+            <div class="total-row">
+              <span>${order.remaining_debt > 0 ? 'المبلغ المتبقي:' : 'حالة الدفع:'}</span>
+              <span>${order.remaining_debt > 0 ? parseFloat(order.remaining_debt).toFixed(2) : 'خالص'}</span>
+            </div>
+          </div>
+
+          <div class="footer">
+            <p>شكراً لتعاملكم معنا</p>
+            <p>Patria Coffee Beans</p>
+          </div>
+        </div>
+        <script>
+          window.onload = function() { window.print(); }
+        </script>
+      </body>
+      </html>
+    `;
+
+    printWindow.document.write(htmlContent);
+    printWindow.document.close();
+  };
 
   // Stats calculations
   const stats = {
-    totalRevenue: orders.reduce((sum, o) => sum + parseFloat(o.total_amount), 0),
-    totalProfit: orders.reduce((sum, o) => sum + parseFloat(o.profit), 0),
-    totalDebt: orders.reduce((sum, o) => sum + parseFloat(o.remaining_debt), 0),
-    paidOrders: orders.filter(o => o.status === 'paid').length,
-    partialOrders: orders.filter(o => o.status === 'partial').length,
-    unpaidOrders: orders.filter(o => o.status === 'unpaid').length,
+    totalRevenue: filteredOrders.reduce((sum, o) => sum + parseFloat(o.total_amount), 0),
+    totalProfit: filteredOrders.reduce((sum, o) => sum + parseFloat(o.profit), 0),
+    totalDebt: filteredOrders.reduce((sum, o) => sum + parseFloat(o.remaining_debt), 0),
+    paidOrders: filteredOrders.filter(o => o.status === 'paid').length,
+    partialOrders: filteredOrders.filter(o => o.status === 'partial').length,
+    unpaidOrders: filteredOrders.filter(o => o.status === 'unpaid').length,
   };
+
+  // Generate month options
+  const months = Array.from({ length: 12 }, (_, i) => ({
+    value: i,
+    label: new Date(2000, i).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-US', { month: 'long' })
+  }));
+
+  // Generate year options (last 5 years)
+  const currentYear = new Date().getFullYear();
+  const years = Array.from({ length: 5 }, (_, i) => currentYear - i);
 
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <div className="text-center space-y-4">
-          <div className="w-16 h-16 border-4 border-[#556B2F] border-t-transparent rounded-full animate-spin mx-auto"></div>
+          <div className="loading-spinner mx-auto"></div>
           <p className="text-gray-600 font-medium">{lang === 'ar' ? 'جاري التحميل...' : 'Loading...'}</p>
         </div>
       </div>
@@ -159,7 +469,7 @@ const SalesHistory = ({ lang }) => {
           <div className="flex items-center justify-between mb-3">
             <i className="fas fa-chart-line text-3xl opacity-80"></i>
             <div className="bg-white/20 px-3 py-1 rounded-full text-xs font-bold">
-              {orders.length} {lang === 'ar' ? 'فاتورة' : 'invoices'}
+              {filteredOrders.length} {lang === 'ar' ? 'فاتورة' : 'invoices'}
             </div>
           </div>
           <p className="text-xs font-bold opacity-90 uppercase mb-1">
@@ -168,17 +478,21 @@ const SalesHistory = ({ lang }) => {
           <p className="text-3xl font-black">{stats.totalRevenue.toFixed(2)} EGP</p>
         </div>
 
-        <div className="bg-gradient-to-br from-green-500 to-green-600 p-6 rounded-3xl shadow-xl text-white transform hover:scale-105 transition-all">
+        <div className={`p-6 rounded-3xl shadow-xl text-white transform hover:scale-105 transition-all ${
+          stats.totalProfit >= 0 ? 'bg-gradient-to-br from-green-500 to-green-600' : 'bg-gradient-to-br from-red-500 to-red-600'
+        }`}>
           <div className="flex items-center justify-between mb-3">
             <i className="fas fa-coins text-3xl opacity-80"></i>
             <div className="bg-white/20 px-3 py-1 rounded-full text-xs font-bold">
-              {((stats.totalProfit / stats.totalRevenue) * 100).toFixed(1)}%
+              {stats.totalRevenue > 0 ? ((stats.totalProfit / stats.totalRevenue) * 100).toFixed(1) : 0}%
             </div>
           </div>
           <p className="text-xs font-bold opacity-90 uppercase mb-1">
             {lang === 'ar' ? 'صافي الأرباح' : 'Net Profit'}
           </p>
-          <p className="text-3xl font-black">+{stats.totalProfit.toFixed(2)} EGP</p>
+          <p className="text-3xl font-black">
+            {stats.totalProfit >= 0 ? '+' : ''}{stats.totalProfit.toFixed(2)} EGP
+          </p>
         </div>
 
         <div className="bg-gradient-to-br from-red-500 to-red-600 p-6 rounded-3xl shadow-xl text-white transform hover:scale-105 transition-all">
@@ -198,21 +512,136 @@ const SalesHistory = ({ lang }) => {
           <div className="flex items-center justify-between mb-3">
             <i className="fas fa-check-circle text-3xl opacity-80"></i>
             <div className="bg-white/20 px-3 py-1 rounded-full text-xs font-bold">
-              {stats.paidOrders} / {orders.length}
+              {stats.paidOrders} / {filteredOrders.length}
             </div>
           </div>
           <p className="text-xs font-bold opacity-90 uppercase mb-1">
             {lang === 'ar' ? 'معدل الدفع' : 'Payment Rate'}
           </p>
           <p className="text-3xl font-black">
-            {orders.length > 0 ? ((stats.paidOrders / orders.length) * 100).toFixed(1) : 0}%
+            {filteredOrders.length > 0 ? ((stats.paidOrders / filteredOrders.length) * 100).toFixed(1) : 0}%
           </p>
         </div>
       </div>
 
       {/* Filters and Search */}
       <div className="bg-white p-6 rounded-3xl shadow-lg border-2 border-gray-100 mb-6">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        {/* Date Filter Tabs */}
+        <div className="flex gap-2 mb-6 flex-wrap">
+          <button 
+            onClick={() => setDateFilter('all')}
+            className={`px-6 py-3 rounded-2xl font-bold transition-all ${
+              dateFilter === 'all' 
+                ? 'bg-gradient-to-r from-[#3E2723] to-[#4E342E] text-white shadow-lg scale-105' 
+                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+            }`}
+          >
+            <i className="fas fa-infinity mr-2"></i>
+            {lang === 'ar' ? 'الكل' : 'All'}
+          </button>
+          <button 
+            onClick={() => setDateFilter('today')}
+            className={`px-6 py-3 rounded-2xl font-bold transition-all ${
+              dateFilter === 'today' 
+                ? 'bg-gradient-to-r from-blue-500 to-blue-600 text-white shadow-lg scale-105' 
+                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+            }`}
+          >
+            <i className="fas fa-calendar-day mr-2"></i>
+            {lang === 'ar' ? 'اليوم' : 'Today'}
+          </button>
+          <button 
+            onClick={() => setDateFilter('month')}
+            className={`px-6 py-3 rounded-2xl font-bold transition-all ${
+              dateFilter === 'month' 
+                ? 'bg-gradient-to-r from-green-500 to-green-600 text-white shadow-lg scale-105' 
+                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+            }`}
+          >
+            <i className="fas fa-calendar-alt mr-2"></i>
+            {lang === 'ar' ? 'شهر محدد' : 'Specific Month'}
+          </button>
+          <button 
+            onClick={() => setDateFilter('custom')}
+            className={`px-6 py-3 rounded-2xl font-bold transition-all ${
+              dateFilter === 'custom' 
+                ? 'bg-gradient-to-r from-purple-500 to-purple-600 text-white shadow-lg scale-105' 
+                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+            }`}
+          >
+            <i className="fas fa-calendar-week mr-2"></i>
+            {lang === 'ar' ? 'فترة مخصصة' : 'Custom Range'}
+          </button>
+        </div>
+
+        {/* Month/Year Selector */}
+        {dateFilter === 'month' && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6 p-4 bg-green-50 rounded-2xl border-2 border-green-200 animate-fade-in">
+            <div>
+              <label className="block text-xs font-bold text-gray-700 mb-2 uppercase">
+                <i className="fas fa-calendar mr-2 text-green-600"></i>
+                {lang === 'ar' ? 'الشهر' : 'Month'}
+              </label>
+              <select
+                value={selectedMonth}
+                onChange={(e) => setSelectedMonth(parseInt(e.target.value))}
+                className="w-full p-3 border-2 border-gray-300 rounded-xl font-bold text-gray-700 outline-none focus:border-green-500 focus:ring-2 focus:ring-green-200 transition-all"
+              >
+                {months.map(month => (
+                  <option key={month.value} value={month.value}>{month.label}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-gray-700 mb-2 uppercase">
+                <i className="fas fa-calendar-check mr-2 text-green-600"></i>
+                {lang === 'ar' ? 'السنة' : 'Year'}
+              </label>
+              <select
+                value={selectedYear}
+                onChange={(e) => setSelectedYear(parseInt(e.target.value))}
+                className="w-full p-3 border-2 border-gray-300 rounded-xl font-bold text-gray-700 outline-none focus:border-green-500 focus:ring-2 focus:ring-green-200 transition-all"
+              >
+                {years.map(year => (
+                  <option key={year} value={year}>{year}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+        )}
+
+        {/* Custom Range Selector */}
+        {dateFilter === 'custom' && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6 p-4 bg-purple-50 rounded-2xl border-2 border-purple-200 animate-fade-in">
+            <div>
+              <label className="block text-xs font-bold text-gray-700 mb-2 uppercase">
+                <i className="fas fa-calendar-plus mr-2 text-purple-600"></i>
+                {lang === 'ar' ? 'من تاريخ' : 'Start Date'}
+              </label>
+              <input 
+                type="date" 
+                value={customRange.start}
+                onChange={(e) => setCustomRange({...customRange, start: e.target.value})}
+                className="w-full p-3 border-2 border-gray-300 rounded-xl font-bold text-gray-700 outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-200 transition-all"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-gray-700 mb-2 uppercase">
+                <i className="fas fa-calendar-minus mr-2 text-purple-600"></i>
+                {lang === 'ar' ? 'إلى تاريخ' : 'End Date'}
+              </label>
+              <input 
+                type="date" 
+                value={customRange.end}
+                onChange={(e) => setCustomRange({...customRange, end: e.target.value})}
+                className="w-full p-3 border-2 border-gray-300 rounded-xl font-bold text-gray-700 outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-200 transition-all"
+              />
+            </div>
+          </div>
+        )}
+
+        {/* Search, Status, Sort, and Excel */}
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           {/* Search */}
           <div className="relative">
             <i className="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"></i>
@@ -256,9 +685,18 @@ const SalesHistory = ({ lang }) => {
               <option value="debt-desc">{lang === 'ar' ? 'الأعلى ديناً' : 'Highest Debt'}</option>
             </select>
           </div>
+
+          {/* Excel Export Button */}
+          <button 
+            onClick={handleExportExcel}
+            className="bg-gradient-to-r from-green-600 to-green-700 hover:from-green-700 hover:to-green-800 text-white px-6 py-3 rounded-2xl font-black transition-all shadow-lg hover:shadow-xl transform hover:scale-105 flex items-center justify-center gap-3"
+          >
+            <i className="fas fa-file-excel text-xl"></i>
+            <span>{lang === 'ar' ? 'تصدير Excel' : 'Export Excel'}</span>
+          </button>
         </div>
 
-        {(searchTerm || filterStatus !== 'all') && (
+        {(searchTerm || filterStatus !== 'all' || dateFilter !== 'all') && (
           <div className="mt-4 flex items-center gap-2 text-sm text-gray-600">
             <i className="fas fa-info-circle"></i>
             <span>
@@ -268,6 +706,7 @@ const SalesHistory = ({ lang }) => {
               onClick={() => {
                 setSearchTerm('');
                 setFilterStatus('all');
+                setDateFilter('all');
               }}
               className="ml-auto text-[#556B2F] hover:underline font-bold"
             >
@@ -279,9 +718,9 @@ const SalesHistory = ({ lang }) => {
 
       {/* Orders Table */}
       <div className="bg-white rounded-3xl shadow-xl border-2 border-gray-100 overflow-hidden">
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto custom-scrollbar">
           <table className="w-full">
-            <thead className="bg-gradient-to-r from-[#3E2723] to-[#4a312d] text-white">
+            <thead className="table-header">
               <tr>
                 <th className="p-4 text-left font-black">
                   <i className="fas fa-hashtag mr-2"></i>
@@ -323,7 +762,7 @@ const SalesHistory = ({ lang }) => {
                         {lang === 'ar' ? 'لا توجد فواتير' : 'No invoices found'}
                       </p>
                       <p className="text-sm">
-                        {searchTerm || filterStatus !== 'all'
+                        {searchTerm || filterStatus !== 'all' || dateFilter !== 'all'
                           ? (lang === 'ar' ? 'جرب تغيير معايير البحث' : 'Try changing your search criteria')
                           : (lang === 'ar' ? 'ابدأ بإنشاء فاتورة جديدة' : 'Start by creating a new invoice')}
                       </p>
@@ -333,7 +772,7 @@ const SalesHistory = ({ lang }) => {
               ) : (
                 filteredOrders.map(order => (
                   <React.Fragment key={order.id}>
-                    <tr className={`hover:bg-gray-50 transition-all ${
+                    <tr className={`table-row-hover ${
                       expandedOrder === order.id ? 'bg-blue-50/50' : ''
                     }`}>
                       <td className="p-4">
@@ -345,22 +784,30 @@ const SalesHistory = ({ lang }) => {
                         <i className="fas fa-calendar-day mr-2 text-gray-400"></i>
                         {order.date}
                       </td>
-                      <td className="p-4 font-bold text-[#3E2723]">{order.customer_name}</td>
+                      <td className="p-4 font-bold text-[#3E2723]">
+                        {order.customer_name}
+                        {order.order_items && order.order_items.length > 1 && (
+                          <div className="text-xs text-gray-500 mt-1">
+                            <i className="fas fa-boxes mr-1"></i>
+                            {order.order_items.length} {lang === 'ar' ? 'أصناف' : 'items'}
+                          </div>
+                        )}
+                      </td>
                       <td className="p-4 text-right font-black text-lg">
                         {parseFloat(order.total_amount).toFixed(2)} 
                         <span className="text-xs text-gray-500 ml-1">EGP</span>
                       </td>
-                      <td className="p-4 text-right font-black text-[#556B2F] text-lg">
-                        +{parseFloat(order.profit).toFixed(2)}
+                      <td className={`p-4 text-right font-black text-lg ${
+                        parseFloat(order.profit) >= 0 ? 'profit-positive' : 'profit-negative'
+                      }`}>
+                        {parseFloat(order.profit) >= 0 ? '+' : ''}{parseFloat(order.profit).toFixed(2)}
                         <span className="text-xs text-gray-500 ml-1">EGP</span>
                       </td>
                       <td className="p-4 text-center">
-                        <span className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-black uppercase ${
-                          order.status === 'paid' 
-                            ? 'bg-green-100 text-green-700 border-2 border-green-200' : 
-                          order.status === 'partial' 
-                            ? 'bg-blue-100 text-blue-700 border-2 border-blue-200' 
-                            : 'bg-red-100 text-red-700 border-2 border-red-200'
+                        <span className={`status-badge ${
+                          order.status === 'paid' ? 'status-paid' : 
+                          order.status === 'partial' ? 'status-partial' : 
+                          'status-unpaid'
                         }`}>
                           <i className={`fas ${
                             order.status === 'paid' ? 'fa-check-circle' :
@@ -373,26 +820,36 @@ const SalesHistory = ({ lang }) => {
                         </span>
                       </td>
                       <td className="p-4 text-center">
-                        <button 
-                          onClick={() => setExpandedOrder(expandedOrder === order.id ? null : order.id)}
-                          className="bg-gradient-to-r from-gray-100 to-gray-200 hover:from-[#3E2723] hover:to-[#556B2F] hover:text-white px-6 py-2 rounded-xl font-bold transition-all duration-300 text-sm transform hover:scale-105 shadow-md"
-                        >
-                          <i className={`fas ${expandedOrder === order.id ? 'fa-chevron-up' : 'fa-chevron-down'} mr-2`}></i>
-                          {expandedOrder === order.id 
-                            ? (lang === 'ar' ? 'إغلاق' : 'Close') 
-                            : (lang === 'ar' ? 'التفاصيل' : 'Details')}
-                        </button>
+                        <div className="flex items-center justify-center gap-2">
+                          <button 
+                            onClick={() => handlePrintInvoice(order)}
+                            className="bg-purple-100 text-purple-700 hover:bg-purple-600 hover:text-white p-2 rounded-xl transition-all duration-300 transform hover:scale-110 shadow-sm"
+                            title={lang === 'ar' ? 'طباعة الفاتورة' : 'Print Invoice'}
+                          >
+                            <i className="fas fa-print text-lg"></i>
+                          </button>
+
+                          <button 
+                            onClick={() => setExpandedOrder(expandedOrder === order.id ? null : order.id)}
+                            className="bg-gradient-to-r from-gray-100 to-gray-200 hover:from-[#3E2723] hover:to-[#556B2F] hover:text-white px-4 py-2 rounded-xl font-bold transition-all duration-300 text-sm transform hover:scale-105 shadow-md"
+                          >
+                            <i className={`fas ${expandedOrder === order.id ? 'fa-chevron-up' : 'fa-chevron-down'} mr-2`}></i>
+                            {expandedOrder === order.id 
+                              ? (lang === 'ar' ? 'إغلاق' : 'Close') 
+                              : (lang === 'ar' ? 'التفاصيل' : 'Details')}
+                          </button>
+                        </div>
                       </td>
                     </tr>
 
                     {/* EXPANDED DETAILS PANEL */}
                     {expandedOrder === order.id && (
-                      <tr className="bg-gradient-to-br from-gray-50 to-blue-50/30">
+                      <tr className="expanded-panel">
                         <td colSpan="7" className="p-8">
                           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
                             
                             {/* Payment Collection Section */}
-                            <div className="bg-white p-6 rounded-3xl shadow-lg border-2 border-gray-200">
+                            <div className="bg-white p-6 rounded-3xl card-shadow-lg border-2 border-gray-200">
                               <div className="flex items-center gap-3 mb-6 pb-4 border-b-2 border-gray-200">
                                 <div className="bg-gradient-to-br from-green-500 to-green-600 p-3 rounded-xl text-white">
                                   <i className="fas fa-hand-holding-usd text-2xl"></i>
@@ -480,8 +937,8 @@ const SalesHistory = ({ lang }) => {
                               </div>
                             </div>
 
-                            {/* Order Details & FIFO Cost Section */}
-                            <div className="bg-white p-6 rounded-3xl shadow-lg border-2 border-gray-200">
+                            {/* Order Details Section */}
+                            <div className="bg-white p-6 rounded-3xl card-shadow-lg border-2 border-gray-200">
                               <div className="flex items-center gap-3 mb-6 pb-4 border-b-2 border-gray-200">
                                 <div className="bg-gradient-to-br from-[#556B2F] to-green-600 p-3 rounded-xl text-white">
                                   <i className="fas fa-box-open text-2xl"></i>
@@ -491,44 +948,86 @@ const SalesHistory = ({ lang }) => {
                                     {lang === 'ar' ? 'تفاصيل الطلب' : 'Order Details'}
                                   </h5>
                                   <p className="text-xs text-gray-500">
-                                    {lang === 'ar' ? 'التكلفة والربحية (FIFO)' : 'Cost & profitability (FIFO)'}
+                                    {lang === 'ar' ? 'المنتجات والربحية' : 'Products & profitability'}
                                   </p>
                                 </div>
                               </div>
 
                               <div className="space-y-4">
-                                {/* Product Type */}
-                                <div className="bg-gradient-to-br from-blue-50 to-indigo-50 p-4 rounded-2xl border-2 border-blue-200">
-                                  <p className="text-xs font-bold text-gray-500 uppercase mb-2">
-                                    {lang === 'ar' ? 'نوع المنتج' : 'Product Type'}
-                                  </p>
-                                  <p className="font-black text-[#3E2723] text-lg capitalize">
-                                    <i className="fas fa-coffee mr-2 text-[#556B2F]"></i>
-                                    {order.product_type} coffee
-                                  </p>
-                                </div>
-
-
+                                {/* Order Items List */}
+                                {order.order_items && order.order_items.length > 0 ? (
+                                  <div className="space-y-3">
+                                    <p className="text-xs font-bold text-gray-500 uppercase mb-3">
+                                      <i className="fas fa-list mr-2"></i>
+                                      {lang === 'ar' ? 'الأصناف المطلوبة' : 'Order Items'}
+                                    </p>
+                                    {order.order_items.map((item, idx) => (
+                                      <div key={idx} className="bg-gradient-to-br from-blue-50 to-indigo-50 p-4 rounded-2xl border-2 border-blue-200">
+                                        <div className="flex justify-between items-center">
+                                          <div>
+                                            <p className="font-black text-[#3E2723] text-base">
+                                              <i className="fas fa-coffee mr-2 text-[#556B2F]"></i>
+                                              {formatItemName(item.name, item.type, item.roast_level)}
+                                            </p>
+                                            <p className="text-xs text-gray-500 mt-1">
+                                              {lang === 'ar' ? 'النوع:' : 'Type:'} <span className="font-bold capitalize">{item.type}</span>
+                                            </p>
+                                          </div>
+                                          <div className="text-right">
+                                            <p className="font-black text-xl text-blue-700">
+                                              {parseFloat(item.weight).toFixed(3)}
+                                              <span className="text-xs text-gray-500 ml-1">kg</span>
+                                            </p>
+                                          </div>
+                                        </div>
+                                      </div>
+                                    ))}
+                                  </div>
+                                ) : (
+                                  <div className="bg-gradient-to-br from-blue-50 to-indigo-50 p-4 rounded-2xl border-2 border-blue-200">
+                                    <p className="text-xs font-bold text-gray-500 uppercase mb-2">
+                                      {lang === 'ar' ? 'نوع المنتج' : 'Product Type'}
+                                    </p>
+                                    <p className="font-black text-[#3E2723] text-lg capitalize">
+                                      <i className="fas fa-coffee mr-2 text-[#556B2F]"></i>
+                                      {formatItemName(getProductName(order), order.product_type, '')}
+                                    </p>
+                                  </div>
+                                )}
 
                                 {/* Profit Highlight */}
-<div className="bg-gradient-to-br from-green-50 to-emerald-50 p-10 rounded-3xl border-2 border-green-300 shadow-lg mt-4">
+                                <div className={`p-10 rounded-3xl border-2 shadow-lg mt-4 ${
+                                  parseFloat(order.profit) >= 0 
+                                    ? 'bg-gradient-to-br from-green-50 to-emerald-50 border-green-300' 
+                                    : 'bg-gradient-to-br from-red-50 to-rose-50 border-red-300'
+                                }`}>
                                   <div className="flex items-center justify-between">
                                     <div>
-                                      <p className="text-xs font-bold text-green-700 uppercase mb-2 flex items-center gap-2">
+                                      <p className={`text-xs font-bold uppercase mb-2 flex items-center gap-2 ${
+                                        parseFloat(order.profit) >= 0 ? 'text-green-700' : 'text-red-700'
+                                      }`}>
                                         <i className="fas fa-chart-line"></i>
                                         {lang === 'ar' ? 'الربح المحقق' : 'Realized Profit'}
                                       </p>
-                                      <p className="text-4xl font-black text-green-700">
-                                        +{parseFloat(order.profit).toFixed(2)}
+                                      <p className={`text-4xl font-black ${
+                                        parseFloat(order.profit) >= 0 ? 'text-green-700' : 'text-red-700'
+                                      }`}>
+                                        {parseFloat(order.profit) >= 0 ? '+' : ''}{parseFloat(order.profit).toFixed(2)}
                                         <span className="text-lg text-gray-500 ml-2">EGP</span>
                                       </p>
                                     </div>
-                                    <div className="bg-green-500 text-white p-4 rounded-full">
-                                      <i className="fas fa-dollar-sign text-2xl"></i>
+                                    <div className={`p-4 rounded-full text-white ${
+                                      parseFloat(order.profit) >= 0 ? 'bg-green-500' : 'bg-red-500'
+                                    }`}>
+                                      <i className={`fas ${parseFloat(order.profit) >= 0 ? 'fa-dollar-sign' : 'fa-exclamation-triangle'} text-2xl`}></i>
                                     </div>
                                   </div>
-                                  <div className="mt-3 pt-3 border-t border-green-200">
-                                    <p className="text-xs text-green-700 font-medium">
+                                  <div className={`mt-3 pt-3 ${
+                                    parseFloat(order.profit) >= 0 ? 'border-t border-green-200' : 'border-t border-red-200'
+                                  }`}>
+                                    <p className={`text-xs font-medium ${
+                                      parseFloat(order.profit) >= 0 ? 'text-green-700' : 'text-red-700'
+                                    }`}>
                                       {lang === 'ar' ? 'نسبة الربح:' : 'Profit Margin:'} 
                                       <span className="font-black ml-2">
                                         {((parseFloat(order.profit) / parseFloat(order.total_amount)) * 100).toFixed(1)}%
@@ -550,22 +1049,6 @@ const SalesHistory = ({ lang }) => {
           </table>
         </div>
       </div>
-
-      <style>{`
-        @keyframes slide-in {
-          from {
-            transform: translateX(100%);
-            opacity: 0;
-          }
-          to {
-            transform: translateX(0);
-            opacity: 1;
-          }
-        }
-        .animate-slide-in {
-          animation: slide-in 0.3s ease-out;
-        }
-      `}</style>
     </div>
   );
 };

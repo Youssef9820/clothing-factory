@@ -434,7 +434,7 @@ const Blends = ({ lang }) => {
             <input 
               type="text" 
               value={recipeName}
-              placeholder={lang === 'ar' ? 'مثال: مزيج البرازيل الخاص...' : 'Example: Special Brazil Blend...'}
+              
               className={`w-full border-3 p-5 rounded-2xl outline-none text-xl font-bold transition-all duration-300 ${
                 recipeErrors.recipeName 
                   ? 'border-red-500 bg-red-50/50 focus:border-red-600' 

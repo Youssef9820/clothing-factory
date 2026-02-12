@@ -3,16 +3,100 @@ import api from '../api';
 
 const BlendedInventory = ({ lang }) => {
   const [inventory, setInventory] = useState([]);
+  const [blendsList, setBlendsList] = useState([]); // For dropdown
   const [expandedRows, setExpandedRows] = useState({});
   const [loading, setLoading] = useState(true);
+  
+  // Opening Stock State
+  const [showInitModal, setShowInitModal] = useState(false);
+  const [editingStock, setEditingStock] = useState(false);
+  const [initData, setInitData] = useState({
+    blend_id: '',
+    weight: '',
+    price: '',
+    date: new Date().toISOString().split('T')[0]
+  });
+
   const [error, setError] = useState(null);
   const [toast, setToast] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [sortBy, setSortBy] = useState('name-asc');
 
-  useEffect(() => {
+useEffect(() => {
     fetchInventory();
+    fetchBlends();
   }, []);
+
+  const fetchBlends = async () => {
+    try {
+      const res = await api.get('/api/products/blends-list/');
+      setBlendsList(res.data || []);
+    } catch (err) {
+      console.error("Failed to load blends list");
+    }
+  };
+
+  // Detect Edit Mode: When user selects a blend, check if it has an opening stock log
+  useEffect(() => {
+    if (initData.blend_id && inventory.length > 0) {
+      const invItem = inventory.find(i => i.blend_name === blendsList.find(b => b.id === parseInt(initData.blend_id))?.name);
+      
+      if (invItem && invItem.production_history) {
+        // Find a log with NO ingredients (that marks it as Opening Stock)
+        const openingLog = invItem.production_history.find(log => !log.ingredient_usages || log.ingredient_usages.length === 0);
+        
+        if (openingLog) {
+          setEditingStock(true);
+          setInitData(prev => ({
+            ...prev,
+            weight: openingLog.weight_produced,
+            // Price isn't stored directly per unit in log, but we have total_cost
+            price: (parseFloat(openingLog.total_cost) / parseFloat(openingLog.weight_produced)).toFixed(2),
+            date: openingLog.date
+          }));
+          return;
+        }
+      }
+    }
+    setEditingStock(false);
+  }, [initData.blend_id, inventory, blendsList]);
+
+  const handleSubmitOpening = async (e) => {
+    e.preventDefault();
+    if (!initData.blend_id || !initData.weight || !initData.price) {
+      showToast(lang === 'ar' ? 'يرجى ملء جميع الحقول' : 'Please fill all fields', 'error');
+      return;
+    }
+    if (parseFloat(initData.weight) <= 0 || parseFloat(initData.price) < 0) {
+      showToast(lang === 'ar' ? 'القيم يجب أن تكون موجبة' : 'Values must be positive', 'error');
+      return;
+    }
+
+    try {
+      setLoading(true);
+      await api.post('/api/products/add-initial-balance/', {
+        type: 'blended',
+        id: initData.blend_id, // Sending Blend ID
+        weight: parseFloat(initData.weight),
+        price_per_kg: parseFloat(initData.price),
+        date: initData.date
+      });
+
+      showToast(lang === 'ar' ? 'تم تحديث الرصيد بنجاح' : 'Stock updated successfully', 'success');
+      setShowInitModal(false);
+      setInitData({
+        blend_id: '',
+        weight: '',
+        price: '',
+        date: new Date().toISOString().split('T')[0]
+      });
+      fetchInventory(); 
+    } catch (err) {
+      showToast(lang === 'ar' ? 'فشل الحفظ' : 'Save failed', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const fetchInventory = async () => {
     try {
@@ -132,9 +216,9 @@ const BlendedInventory = ({ lang }) => {
       )}
 
       <div className="space-y-8">
-        {/* Header */}
-        <div className="bg-gradient-to-r from-[#3E2723] to-[#4a312d] p-8 rounded-3xl shadow-xl text-white">
-          <div className="flex items-center gap-4 mb-4">
+{/* Header */}
+        <div className="bg-gradient-to-r from-[#3E2723] to-[#4a312d] p-8 rounded-3xl shadow-xl text-white flex flex-col md:flex-row justify-between items-center gap-6">
+          <div className="flex items-center gap-4">
             <div className="bg-white/20 p-4 rounded-2xl backdrop-blur-sm">
               <i className="fas fa-blender text-4xl"></i>
             </div>
@@ -145,6 +229,14 @@ const BlendedInventory = ({ lang }) => {
               </p>
             </div>
           </div>
+          
+          <button
+            onClick={() => setShowInitModal(true)}
+            className="bg-purple-600 hover:bg-purple-700 text-white font-bold py-3 px-6 rounded-xl shadow-lg hover:shadow-xl transform hover:scale-105 transition-all flex items-center gap-2 whitespace-nowrap"
+          >
+            <i className="fas fa-box-archive"></i>
+            {lang === 'ar' ? 'رصيد أول المدة' : 'Opening Stock'}
+          </button>
         </div>
 
         {/* Stats Cards */}
@@ -446,6 +538,135 @@ const BlendedInventory = ({ lang }) => {
           </div>
         </div>
       </div>
+      {/* OPENING STOCK MODAL */}
+      {showInitModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-fade-in">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden animate-scale-in">
+            <div className={`${editingStock ? 'bg-blue-600' : 'bg-purple-700'} p-5 text-white flex justify-between items-center transition-colors duration-300`}>
+              <h3 className="font-bold text-xl flex items-center gap-2">
+                <i className={`fas ${editingStock ? 'fa-pen-to-square' : 'fa-box-archive'}`}></i>
+                {editingStock 
+                  ? (lang === 'ar' ? 'تعديل الرصيد الافتتاحي' : 'Edit Opening Stock')
+                  : (lang === 'ar' ? 'إضافة رصيد أول المدة' : 'Add Blended Opening Stock')
+                }
+              </h3>
+              <button 
+                onClick={() => {
+                  setShowInitModal(false);
+                  setInitData({ blend_id: '', weight: '', price: '', date: new Date().toISOString().split('T')[0] });
+                  setEditingStock(false);
+                }} 
+                className="text-2xl hover:scale-110 transition-transform"
+              >
+                &times;
+              </button>
+            </div>
+            
+            <form onSubmit={handleSubmitOpening} className="p-6 space-y-4">
+              {/* Info Banner */}
+              {editingStock ? (
+                <div className="bg-blue-50 border border-blue-200 p-3 rounded-lg text-xs text-blue-800 font-bold flex gap-2 animate-fade-in">
+                  <i className="fas fa-circle-info text-lg"></i>
+                  <div>
+                    {lang === 'ar' 
+                      ? 'تم العثور على رصيد افتتاحي سابق. التعديل هنا سيقوم بتحديث السجل القديم.' 
+                      : 'Existing opening stock found. Changes here will update the existing record.'}
+                  </div>
+                </div>
+              ) : (
+                <div className="bg-yellow-50 border border-yellow-200 p-3 rounded-lg text-xs text-yellow-800 font-bold flex gap-2">
+                  <i className="fas fa-triangle-exclamation text-lg"></i>
+                  <div>
+                    {lang === 'ar' 
+                      ? 'لا يستهلك هذا الإجراء أي مكونات (بن أخضر/نكهات). استخدمه فقط للأرصدة الموجودة مسبقاً.' 
+                      : 'This does NOT consume ingredients (green/flavors). Use only for pre-existing stock.'}
+                  </div>
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-bold text-gray-500 uppercase mb-1">
+                  {lang === 'ar' ? 'التوليفة' : 'Blend Name'}
+                </label>
+                <select
+                  required
+                  className="w-full p-3 border-2 border-gray-200 rounded-xl font-bold outline-none focus:border-purple-500 transition-all"
+                  value={initData.blend_id}
+                  onChange={e => setInitData({...initData, blend_id: e.target.value})}
+                  disabled={editingStock} // Optional: Disable changing blend in edit mode to prevent confusion
+                >
+                  <option value="">-- {lang === 'ar' ? 'اختر التوليفة' : 'Select Blend'} --</option>
+                  {blendsList.map(b => (
+                    <option key={b.id} value={b.id}>{b.name}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-gray-500 uppercase mb-1">
+                    {lang === 'ar' ? 'الوزن (كجم)' : 'Weight (KG)'}
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    required
+                    className="w-full p-3 border-2 border-gray-200 rounded-xl font-bold outline-none focus:border-purple-500 transition-all"
+                    value={initData.weight}
+                    onChange={e => setInitData({...initData, weight: e.target.value})}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-500 uppercase mb-1">
+                    {lang === 'ar' ? 'التكلفة / كجم' : 'Cost / KG'}
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    required
+                    className="w-full p-3 border-2 border-gray-200 rounded-xl font-bold outline-none focus:border-purple-500 transition-all"
+                    value={initData.price}
+                    onChange={e => setInitData({...initData, price: e.target.value})}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-500 uppercase mb-1">
+                  {lang === 'ar' ? 'التاريخ' : 'Date'}
+                </label>
+                <input
+                  type="date"
+                  required
+                  className="w-full p-3 border-2 border-gray-200 rounded-xl font-bold outline-none focus:border-purple-500 transition-all"
+                  value={initData.date}
+                  onChange={e => setInitData({...initData, date: e.target.value})}
+                />
+              </div>
+              
+              <div className="bg-gray-50 p-3 rounded-lg flex justify-between items-center text-sm font-bold text-gray-600">
+                <span>{lang === 'ar' ? 'القيمة الإجمالية:' : 'Total Value:'}</span>
+                <span className="text-purple-700 text-lg">
+                  {((parseFloat(initData.weight) || 0) * (parseFloat(initData.price) || 0)).toFixed(2)} EGP
+                </span>
+              </div>
+
+              <button
+                type="submit"
+                className={`w-full text-white py-4 rounded-xl font-black shadow-lg hover:shadow-xl transition-all flex items-center justify-center gap-2 mt-2 ${
+                  editingStock ? 'bg-blue-600 hover:bg-blue-800' : 'bg-purple-600 hover:bg-purple-800'
+                }`}
+              >
+                <i className={`fas ${editingStock ? 'fa-pen' : 'fa-save'}`}></i>
+                {editingStock 
+                  ? (lang === 'ar' ? 'تحديث الرصيد' : 'Update Balance')
+                  : (lang === 'ar' ? 'حفظ الرصيد' : 'Save Balance')
+                }
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
 
       <style>{`
         @keyframes slide-in {

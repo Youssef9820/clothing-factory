@@ -21,11 +21,68 @@ const RoastedInventory = ({ lang }) => {
 
   // Filter State
   const [searchTerm, setSearchTerm] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('all');
+const [selectedCategory, setSelectedCategory] = useState('all');
+  
+  // Opening Stock State
+  const [greenOptions, setGreenOptions] = useState([]);
+  const [showInitModal, setShowInitModal] = useState(false);
+  const [initData, setInitData] = useState({
+    green_id: '',
+    roast_level: 'medium',
+    weight: '',
+    price: '',
+    date: new Date().toISOString().split('T')[0]
+  });
+  
+  // Track if we are editing an existing opening stock
+  const [editingStock, setEditingStock] = useState(null);
 
   useEffect(() => {
     fetchStock();
+    fetchGreenOptions();
   }, []);
+
+  // Auto-detect existing opening stock when user selects Origin + Roast Level
+  useEffect(() => {
+    if (initData.green_id && initData.roast_level && stock.length > 0) {
+      
+      // 1. Find the inventory item for this Combo
+      const existingItem = stock.find(item => 
+        item.coffee_type_id === parseInt(initData.green_id) && 
+        item.roast_level === initData.roast_level
+      );
+
+      if (existingItem) {
+        // 2. Check if it has an Opening Stock log (input_weight === 0)
+        // We look at the history provided by the serializer
+        const openingLog = existingItem.history.find(log => parseFloat(log.input_weight) === 0);
+        
+        if (openingLog) {
+          setEditingStock(true);
+          // Pre-fill data
+          setInitData(prev => ({
+            ...prev,
+            weight: openingLog.output_weight,
+            date: openingLog.date,
+            // We leave price blank or keep current because 'price' isn't explicitly stored in RoastingLog, 
+            // but the user can update it if they want to adjust the value.
+          }));
+          return;
+        }
+      }
+    }
+    // If not found, reset edit mode
+    setEditingStock(false);
+  }, [initData.green_id, initData.roast_level, stock]);
+
+  const fetchGreenOptions = async () => {
+    try {
+      const res = await api.get('/api/products/green-coffee/');
+      setGreenOptions(res.data || []);
+    } catch (err) {
+      console.error("Failed to load green coffee options");
+    }
+  };
 
   const fetchStock = async (isRefresh = false) => {
     try {
@@ -60,11 +117,51 @@ const RoastedInventory = ({ lang }) => {
     }
   };
 
-  const showNotification = (type, message) => {
+const showNotification = (type, message) => {
     setNotification({ type, message });
     setTimeout(() => {
       setNotification(null);
     }, 5000);
+  };
+
+  const handleSubmitOpening = async (e) => {
+    e.preventDefault();
+    if (!initData.green_id || !initData.weight || !initData.price) {
+      showNotification('error', lang === 'ar' ? 'يرجى ملء جميع الحقول' : 'Please fill all fields');
+      return;
+    }
+    // Validation: Negative check
+    if (parseFloat(initData.weight) <= 0 || parseFloat(initData.price) < 0) {
+      showNotification('error', lang === 'ar' ? 'القيم يجب أن تكون موجبة' : 'Values must be positive');
+      return;
+    }
+
+    try {
+      setLoading(true);
+      await api.post('/api/products/add-initial-balance/', {
+        type: 'roasted',
+        id: initData.green_id, // Acts as the identity source
+        roast_level: initData.roast_level,
+        weight: parseFloat(initData.weight),
+        price_per_kg: parseFloat(initData.price),
+        date: initData.date
+      });
+
+      showNotification('success', lang === 'ar' ? 'تم إضافة رصيد أول المدة' : 'Opening stock added successfully');
+      setShowInitModal(false);
+      setInitData({
+        green_id: '',
+        roast_level: 'medium',
+        weight: '',
+        price: '',
+        date: new Date().toISOString().split('T')[0]
+      });
+      fetchStock(); // Refresh list
+    } catch (err) {
+      showNotification('error', lang === 'ar' ? 'فشل الحفظ' : 'Save failed');
+    } finally {
+      setLoading(false);
+    }
   };
 
   // Categories with enhanced styling
@@ -254,13 +351,23 @@ if (searchTerm.trim()) {
             </div>
           </div>
           
-          <button
-            onClick={() => fetchStock(true)}
-            disabled={refreshing}
-            className="bg-white hover:bg-gray-50 border-2 border-gray-200 text-gray-700 font-bold py-3 px-5 rounded-xl shadow-md hover:shadow-lg transform hover:scale-105 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
-          >
-            <i className={`fa-solid fa-rotate-right text-[#556B2F] ${refreshing ? 'animate-spin' : ''}`}></i>
-          </button>
+<div className="flex gap-2">
+            <button
+              onClick={() => setShowInitModal(true)}
+              className="bg-purple-600 hover:bg-purple-700 text-white font-bold py-3 px-5 rounded-xl shadow-md hover:shadow-lg transform hover:scale-105 transition-all duration-300 flex items-center gap-2"
+            >
+              <i className="fa-solid fa-box-archive"></i>
+              <span className="hidden sm:inline">{lang === 'ar' ? 'رصيد أول' : 'Opening Stock'}</span>
+            </button>
+
+            <button
+              onClick={() => fetchStock(true)}
+              disabled={refreshing}
+              className="bg-white hover:bg-gray-50 border-2 border-gray-200 text-gray-700 font-bold py-3 px-5 rounded-xl shadow-md hover:shadow-lg transform hover:scale-105 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
+            >
+              <i className={`fa-solid fa-rotate-right text-[#556B2F] ${refreshing ? 'animate-spin' : ''}`}></i>
+            </button>
+          </div>
         </div>
 
         {/* Stats Cards */}
@@ -574,6 +681,134 @@ if (searchTerm.trim()) {
               <i className="fa-solid fa-fire"></i>
               {lang === 'ar' ? 'ابدأ التحميص' : 'Start Roasting'}
             </button>
+          </div>
+        </div>
+)}
+
+      {/* OPENING STOCK MODAL */}
+      {showInitModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-fade-in">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden animate-scale-in">
+            <div className={`${editingStock ? 'bg-blue-600' : 'bg-purple-700'} p-5 text-white flex justify-between items-center transition-colors duration-300`}>
+              <h3 className="font-bold text-xl flex items-center gap-2">
+                <i className={`fa-solid ${editingStock ? 'fa-pen-to-square' : 'fa-box-archive'}`}></i>
+                {editingStock 
+                  ? (lang === 'ar' ? 'تعديل الرصيد الافتتاحي' : 'Edit Opening Stock')
+                  : (lang === 'ar' ? 'إضافة رصيد أول المدة (محمص)' : 'Add Roasted Opening Stock')
+                }
+              </h3>
+              <button onClick={() => setShowInitModal(false)} className="text-2xl hover:scale-110 transition-transform">&times;</button>
+            </div>
+            
+            <form onSubmit={handleSubmitOpening} className="p-6 space-y-4">
+              {/* Info Banner */}
+              {editingStock ? (
+                <div className="bg-blue-50 border border-blue-200 p-3 rounded-lg text-xs text-blue-800 font-bold flex gap-2 animate-fade-in">
+                  <i className="fa-solid fa-circle-info text-lg"></i>
+                  <div>
+                    {lang === 'ar' 
+                      ? 'تم العثور على رصيد افتتاحي سابق. التعديل هنا سيقوم بتحديث السجل القديم.' 
+                      : 'Existing opening stock found. Changes here will update the existing record.'}
+                  </div>
+                </div>
+              ) : (
+                <div className="bg-yellow-50 border border-yellow-200 p-3 rounded-lg text-xs text-yellow-800 font-bold flex gap-2">
+                  <i className="fa-solid fa-triangle-exclamation text-lg"></i>
+                  <div>
+                    {lang === 'ar' 
+                      ? 'هذا لن يخصم من مخزون البن الأخضر. استخدمه فقط للأرصدة الموجودة مسبقاً.' 
+                      : 'This will NOT deduct from Green Coffee inventory. Use only for pre-existing stock.'}
+                  </div>
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-bold text-gray-500 uppercase mb-1">
+                  {lang === 'ar' ? 'نوع البن (المصدر)' : 'Coffee Origin (Source)'}
+                </label>
+                <select
+                  required
+                  className="w-full p-3 border-2 border-gray-200 rounded-xl font-bold outline-none focus:border-purple-500"
+                  value={initData.green_id}
+                  onChange={e => setInitData({...initData, green_id: e.target.value})}
+                >
+                  <option value="">-- {lang === 'ar' ? 'اختر النوع' : 'Select Origin'} --</option>
+                  {greenOptions.map(g => (
+                    <option key={g.id} value={g.id}>{g.name}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-500 uppercase mb-1">
+                  {lang === 'ar' ? 'درجة التحميص' : 'Roast Level'}
+                </label>
+                <select
+                  className="w-full p-3 border-2 border-gray-200 rounded-xl font-bold outline-none focus:border-purple-500"
+                  value={initData.roast_level}
+                  onChange={e => setInitData({...initData, roast_level: e.target.value})}
+                >
+                  <option value="light">{lang === 'ar' ? 'فاتح' : 'Light'}</option>
+                  <option value="medium">{lang === 'ar' ? 'وسط' : 'Medium'}</option>
+                  <option value="dark">{lang === 'ar' ? 'غامق' : 'Dark'}</option>
+                  <option value="specialty">Specialty</option>
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-gray-500 uppercase mb-1">
+                    {lang === 'ar' ? 'الوزن (كجم)' : 'Weight (KG)'}
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    required
+                    className="w-full p-3 border-2 border-gray-200 rounded-xl font-bold outline-none focus:border-purple-500"
+                    value={initData.weight}
+                    onChange={e => setInitData({...initData, weight: e.target.value})}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-500 uppercase mb-1">
+                    {lang === 'ar' ? 'التكلفة / كجم' : 'Cost / KG'}
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    required
+                    className="w-full p-3 border-2 border-gray-200 rounded-xl font-bold outline-none focus:border-purple-500"
+                    value={initData.price}
+                    onChange={e => setInitData({...initData, price: e.target.value})}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-500 uppercase mb-1">
+                  {lang === 'ar' ? 'التاريخ' : 'Date'}
+                </label>
+                <input
+                  type="date"
+                  required
+                  className="w-full p-3 border-2 border-gray-200 rounded-xl font-bold outline-none focus:border-purple-500"
+                  value={initData.date}
+                  onChange={e => setInitData({...initData, date: e.target.value})}
+                />
+              </div>
+              <button
+                type="submit"
+                className={`w-full text-white py-4 rounded-xl font-black shadow-lg hover:shadow-xl transition-all flex items-center justify-center gap-2 mt-2 ${
+                  editingStock ? 'bg-blue-600 hover:bg-blue-800' : 'bg-purple-600 hover:bg-purple-800'
+                }`}
+              >
+                <i className={`fa-solid ${editingStock ? 'fa-pen' : 'fa-save'}`}></i>
+                {editingStock 
+                  ? (lang === 'ar' ? 'تحديث الرصيد' : 'Update Balance')
+                  : (lang === 'ar' ? 'حفظ الرصيد' : 'Save Balance')
+                }
+              </button>
+            </form>
           </div>
         </div>
       )}

@@ -1,3 +1,4 @@
+import decimal
 from rest_framework import serializers
 from .models import (CoffeeType, Batch, Payment, Blend, BlendIngredient, BlendedInventory,
  ProductionLog, RoastingLog, RoastedInventory, ProductionIngredientUsage, # <--- Fixed
@@ -21,7 +22,7 @@ class BatchSerializer(serializers.ModelSerializer):
     class Meta:
         model = Batch
         fields = ['id', 'coffee_type', 'date', 'weight_kg', 'price_per_kg', 
-                 'total_cost', 'paid_amount', 'payments', 'usage_history']
+                 'total_cost', 'paid_amount', 'payments', 'usage_history', 'is_opening_stock']
 
     def get_usage_history(self, obj):
         history = []
@@ -105,12 +106,13 @@ class RoastingLogSerializer(serializers.ModelSerializer):
 class RoastedInventorySerializer(serializers.ModelSerializer):
     # CHANGED: Source is now coffee_type
     coffee_name = serializers.ReadOnlyField(source='coffee_type.name')
+    coffee_type_id = serializers.ReadOnlyField(source='coffee_type.id') 
     history = serializers.SerializerMethodField()
 
     class Meta:
         model = RoastedInventory
         # CHANGED: Field name is coffee_name
-        fields = ['id', 'coffee_name', 'roast_level', 'total_weight', 'total_value', 'history']
+        fields = ['id', 'coffee_name', 'coffee_type_id', 'roast_level', 'total_weight', 'total_value', 'history']
 
     def get_history(self, obj):
         # CHANGED: Filter by coffee_type
@@ -126,7 +128,7 @@ class FlavorBatchSerializer(serializers.ModelSerializer):
     payments = FlavorPaymentSerializer(many=True, read_only=True)
     class Meta:
         model = FlavorBatch
-        fields = ['id', 'flavor_type', 'date', 'weight_kg', 'price_per_kg', 'total_cost', 'paid_amount', 'payments']
+        fields = ['id', 'flavor_type', 'date', 'weight_kg', 'price_per_kg', 'total_cost', 'paid_amount', 'payments', 'is_opening_stock']
 
 class FlavorTypeSerializer(serializers.ModelSerializer):
     total_weight = serializers.ReadOnlyField()
@@ -150,22 +152,80 @@ class SalesOrderBatchUsageSerializer(serializers.ModelSerializer):
         model = SalesOrderBatchUsage
         fields = ['id', 'coffee_name', 'batch_date', 'weight_used', 'cost_at_sale']
 
+import decimal # Ensure this is imported at top of file, or use inside method
+
 class SalesOrderSerializer(serializers.ModelSerializer):
     customer_name = serializers.ReadOnlyField(source='customer.name')
-    paid_amount = serializers.ReadOnlyField() # From the @property in models
-    remaining_debt = serializers.ReadOnlyField() # From the @property in models
+    paid_amount = serializers.ReadOnlyField() 
+    remaining_debt = serializers.ReadOnlyField() 
+    order_items = serializers.SerializerMethodField()
 
     class Meta:
         model = SalesOrder
         fields = [
             'id', 'customer', 'customer_name', 'date', 'weight_kg', 
             'total_amount', 'total_fifo_cost', 'profit', 'status', 
-            'paid_amount', 'remaining_debt', 'product_type'
+            'paid_amount', 'remaining_debt', 'product_type', 'order_items'
         ]
 
     def get_remaining_debt(self, obj):
         paid = sum(p.amount for p in obj.sales_payments.all())
         return obj.total_amount - paid
+
+    def get_order_items(self, obj):
+        items = []
+        tracked_weight = decimal.Decimal(0) # Initialize as Decimal
+        
+        # 1. Green Coffee Items
+        for usage in obj.batch_usages.all():
+            w = usage.weight_used
+            items.append({
+                'name': usage.batch.coffee_type.name,
+                'type': 'green',
+                'roast_level': '',
+                'weight': w,
+            })
+            tracked_weight += w
+            
+        # 2. Roasted Coffee Items
+        for usage in obj.roasted_usages.all():
+            w = usage.weight_used
+            items.append({
+                'name': usage.roasted_inventory.coffee_type.name,
+                'type': 'roasted',
+                'roast_level': usage.roasted_inventory.roast_level,
+                'weight': w,
+            })
+            tracked_weight += w
+
+        # 3. Catch-all for Blended/Flavor (Items not in usage tables)
+        # Convert obj.weight_kg to Decimal for safe comparison
+        total_weight = decimal.Decimal(str(obj.weight_kg))
+        
+        if total_weight > (tracked_weight + decimal.Decimal('0.001')):
+            remaining = total_weight - tracked_weight
+            
+            # Determine best guess for name
+            fallback_name = "Blends / Flavors" # Default for mixed untracked items
+            
+            if obj.blend:
+                fallback_name = obj.blend.name
+            elif obj.product_type == 'blended':
+                fallback_name = "Blended Coffee"
+            elif obj.product_type == 'flavor':
+                fallback_name = "Flavor"
+            elif obj.product_type == 'green' and tracked_weight == 0:
+                 # If it says green but no batch usage found (legacy data)
+                 fallback_name = "Green Coffee (Legacy)"
+
+            items.append({
+                'name': fallback_name,
+                'type': 'other',
+                'roast_level': '',
+                'weight': remaining
+            })
+            
+        return items
 
 class CustomerSerializer(serializers.ModelSerializer):
     balance = serializers.ReadOnlyField()

@@ -412,72 +412,124 @@ const RoastedDetails = ({ lang }) => {
 
               <div className="space-y-6">
                 {/* Roasting Runs */}
-                {data.incoming.map((run, i) => (
-                  <div key={`roast-${i}`} className="relative pl-20 timeline-item" style={{ animationDelay: `${i * 0.1}s` }}>
-                    {/* Timeline Dot */}
-                    <div className="absolute left-4 top-6 w-9 h-9 bg-gradient-to-br from-green-400 to-emerald-500 rounded-full border-4 border-white shadow-xl flex items-center justify-center timeline-dot">
-                      <i className="fa-solid fa-fire text-white text-sm"></i>
-                    </div>
+                {data.incoming.map((run, i) => {
+                  const isOpening =
+                    parseFloat(run.loss_percentage) === 0 &&
+                    parseFloat(run.input_weight) === 0;
 
-                    {/* Card */}
-                    <div className="bg-white rounded-2xl p-6 shadow-lg border-2 border-green-100 hover:shadow-2xl hover:border-green-300 transition-all duration-300 transform hover:-translate-y-1">
-                      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-                        <div className="flex items-start gap-4">
-                          <div className="w-14 h-14 bg-gradient-to-br from-green-400 to-emerald-500 rounded-2xl flex items-center justify-center shadow-lg">
-                            <i className="fa-solid fa-fire-burner text-2xl text-white"></i>
-                          </div>
-                          <div>
-                            <div className="flex items-center gap-3 mb-2">
-                              <h3 className="text-xl font-black text-[#3E2723]">
-                                {lang === 'ar' ? 'عملية تحميص' : 'Roasting Run'}
-                              </h3>
-                              <span className="bg-green-100 text-green-700 px-3 py-1 rounded-full text-xs font-black">
-                                #{i + 1}
-                              </span>
+                  return (
+                    <div
+                      key={`roast-${i}`}
+                      className="relative pl-20 timeline-item"
+                      style={{ animationDelay: `${i * 0.1}s` }}
+                    >
+                      {/* Timeline Dot */}
+                      <div
+                        className={`absolute left-4 top-6 w-9 h-9 rounded-full border-4 border-white shadow-xl flex items-center justify-center timeline-dot ${
+                          isOpening
+                            ? 'bg-purple-600'
+                            : 'bg-gradient-to-br from-green-400 to-emerald-500'
+                        }`}
+                      >
+                        <i
+                          className={`fa-solid ${
+                            isOpening ? 'fa-box-archive' : 'fa-fire'
+                          } text-white text-sm`}
+                        ></i>
+                      </div>
+
+                      {/* Card */}
+                      <div className="bg-white rounded-2xl p-6 shadow-lg border-2 border-green-100 hover:shadow-2xl hover:border-green-300 transition-all duration-300 transform hover:-translate-y-1">
+                        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                          <div className="flex items-start gap-4">
+                            <div className="w-14 h-14 bg-gradient-to-br from-green-400 to-emerald-500 rounded-2xl flex items-center justify-center shadow-lg">
+                              <i className="fa-solid fa-fire-burner text-2xl text-white"></i>
                             </div>
-                            <div className="flex items-center gap-4 text-sm font-semibold text-gray-600">
-                              <span className="flex items-center gap-2">
-                                <i className="fa-solid fa-calendar text-gray-400"></i>
-                                {run.date}
-                              </span>
-                              <span className="flex items-center gap-2">
-                                <i className="fa-solid fa-chart-line text-orange-500"></i>
-                                <span className="text-orange-600 font-black">
-                                  {lang === 'ar' ? 'فاقد:' : 'Loss:'} {parseFloat(run.loss_percentage).toFixed(1)}%
+
+                            <div>
+                              <div className="flex items-center gap-3 mb-2">
+                                <h3
+                                  className={`text-xl font-black ${
+                                    isOpening
+                                      ? 'text-purple-800'
+                                      : 'text-[#3E2723]'
+                                  }`}
+                                >
+                                  {isOpening
+                                    ? lang === 'ar'
+                                      ? 'رصيد اولي'
+                                      : 'Opening Balance'
+                                    : lang === 'ar'
+                                    ? 'عملية تحميص'
+                                    : 'Roasting Run'}
+                                </h3>
+
+                                {!isOpening && (
+                                  <span className="bg-green-100 text-green-700 px-3 py-1 rounded-full text-xs font-black">
+                                    #{i + 1}
+                                  </span>
+                                )}
+                              </div>
+
+                              <div className="flex items-center gap-4 text-sm font-semibold text-gray-600">
+                                <span className="flex items-center gap-2">
+                                  <i className="fa-solid fa-calendar text-gray-400"></i>
+                                  {run.date}
                                 </span>
-                              </span>
+
+                                {!isOpening && (
+                                  <span className="flex items-center gap-2">
+                                    <i className="fa-solid fa-chart-line text-orange-500"></i>
+                                    <span className="text-orange-600 font-black">
+                                      {lang === 'ar' ? 'فاقد:' : 'Loss:'}{' '}
+                                      {parseFloat(
+                                        run.loss_percentage
+                                      ).toFixed(1)}
+                                      %
+                                    </span>
+                                  </span>
+                                )}
+                              </div>
                             </div>
                           </div>
-                        </div>
 
-                        <div className="flex items-center gap-6">
-                          <div className="text-right">
-                            <p className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-1">
-                              {lang === 'ar' ? 'الإنتاج' : 'Output'}
-                            </p>
-                            <p className="text-3xl font-black text-green-600">
-                              +{run.output_weight}
-                            </p>
-                            <p className="text-xs font-bold text-gray-400">KG</p>
-                          </div>
-                          <div className="w-12 h-12 bg-gradient-to-br from-green-50 to-emerald-50 rounded-xl flex items-center justify-center">
-                            <i className="fa-solid fa-arrow-trend-up text-2xl text-green-600"></i>
+                          <div className="flex items-center gap-6">
+                            <div className="text-right">
+                              <p className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-1">
+                                {lang === 'ar' ? 'الإنتاج' : 'Output'}
+                              </p>
+                              <p className="text-3xl font-black text-green-600">
+                                +{run.output_weight}
+                              </p>
+                              <p className="text-xs font-bold text-gray-400">
+                                KG
+                              </p>
+                            </div>
+                            <div className="w-12 h-12 bg-gradient-to-br from-green-50 to-emerald-50 rounded-xl flex items-center justify-center">
+                              <i className="fa-solid fa-arrow-trend-up text-2xl text-green-600"></i>
+                            </div>
                           </div>
                         </div>
                       </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
 
                 {/* Sales */}
                 {data.outgoing.map((sale, i) => (
-                  <div key={`sale-${sale.id}`} className="relative pl-20 timeline-item" style={{ animationDelay: `${(data.incoming.length + i) * 0.1}s` }}>
-                    {/* Timeline Dot */}
+                  <div
+                    key={`sale-${sale.id}`}
+                    className="relative pl-20 timeline-item"
+                    style={{
+                      animationDelay: `${
+                        (data.incoming.length + i) * 0.1
+                      }s`,
+                    }}
+                  >
                     <div className="absolute left-4 top-6 w-9 h-9 bg-gradient-to-br from-red-400 to-rose-500 rounded-full border-4 border-white shadow-xl flex items-center justify-center timeline-dot">
                       <i className="fa-solid fa-cart-shopping text-white text-sm"></i>
                     </div>
 
-                    {/* Card */}
                     <div className="bg-white rounded-2xl p-6 shadow-lg border-2 border-red-100 hover:shadow-2xl hover:border-red-300 transition-all duration-300 transform hover:-translate-y-1">
                       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
                         <div className="flex items-start gap-4">
@@ -495,7 +547,9 @@ const RoastedDetails = ({ lang }) => {
                               </span>
                               <span className="flex items-center gap-2">
                                 <i className="fa-solid fa-receipt text-gray-400"></i>
-                                <span className="font-mono">INV-{sale.id}</span>
+                                <span className="font-mono">
+                                  INV-{sale.id}
+                                </span>
                               </span>
                             </div>
                           </div>
@@ -509,7 +563,9 @@ const RoastedDetails = ({ lang }) => {
                             <p className="text-3xl font-black text-red-600">
                               -{sale.weight_kg}
                             </p>
-                            <p className="text-xs font-bold text-gray-400">KG</p>
+                            <p className="text-xs font-bold text-gray-400">
+                              KG
+                            </p>
                           </div>
                           <div className="w-12 h-12 bg-gradient-to-br from-red-50 to-rose-50 rounded-xl flex items-center justify-center">
                             <i className="fa-solid fa-arrow-trend-down text-2xl text-red-600"></i>
@@ -520,102 +576,156 @@ const RoastedDetails = ({ lang }) => {
                   </div>
                 ))}
 
-                {/* Empty State */}
-                {data.incoming.length === 0 && data.outgoing.length === 0 && (
-                  <div className="text-center py-20">
-                    <div className="w-32 h-32 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-6">
-                      <i className="fa-solid fa-clock-rotate-left text-6xl text-gray-300"></i>
+                {data.incoming.length === 0 &&
+                  data.outgoing.length === 0 && (
+                    <div className="text-center py-20">
+                      <div className="w-32 h-32 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-6">
+                        <i className="fa-solid fa-clock-rotate-left text-6xl text-gray-300"></i>
+                      </div>
+                      <h3 className="text-2xl font-black text-gray-400 mb-2">
+                        {lang === 'ar'
+                          ? 'لا توجد سجلات'
+                          : 'No History Yet'}
+                      </h3>
+                      <p className="text-gray-500 font-semibold">
+                        {lang === 'ar'
+                          ? 'لم يتم تسجيل أي عمليات'
+                          : 'No transactions recorded'}
+                      </p>
                     </div>
-                    <h3 className="text-2xl font-black text-gray-400 mb-2">
-                      {lang === 'ar' ? 'لا توجد سجلات' : 'No History Yet'}
-                    </h3>
-                    <p className="text-gray-500 font-semibold">
-                      {lang === 'ar' ? 'لم يتم تسجيل أي عمليات' : 'No transactions recorded'}
-                    </p>
-                  </div>
-                )}
+                  )}
               </div>
             </div>
           </div>
         ) : (
           /* SPLIT VIEW - Incoming vs Outgoing */
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-            {/* Incoming (Roasting) */}
+            {/* Incoming */}
             <div className="space-y-4">
               <div className="flex items-center justify-between mb-6">
                 <h2 className="text-2xl font-black text-[#556B2F] flex items-center gap-3">
                   <div className="w-12 h-12 bg-gradient-to-br from-green-500 to-emerald-600 rounded-2xl flex items-center justify-center shadow-lg">
                     <i className="fa-solid fa-fire-burner text-white"></i>
                   </div>
-                  {lang === 'ar' ? 'الوارد (التحميص)' : 'Incoming (Roasting)'}
+                  {lang === 'ar'
+                    ? 'الوارد (التحميص)'
+                    : 'Incoming (Roasting)'}
                 </h2>
                 <span className="bg-green-100 text-green-700 px-4 py-2 rounded-full text-sm font-black">
-                  {data.incoming.length} {lang === 'ar' ? 'عمليات' : 'runs'}
+                  {data.incoming.length}{' '}
+                  {lang === 'ar' ? 'عمليات' : 'runs'}
                 </span>
               </div>
 
               <div className="space-y-4">
-                {data.incoming.map((run, i) => (
-                  <div 
-                    key={i} 
-                    className="bg-white rounded-2xl p-6 shadow-lg border-2 border-green-100 hover:shadow-2xl hover:border-green-300 transition-all duration-300 split-item"
-                    style={{ animationDelay: `${i * 0.1}s` }}
-                  >
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-4">
-                        <div className="bg-gradient-to-br from-green-100 to-emerald-100 w-12 h-12 rounded-xl flex items-center justify-center font-black text-green-700">
-                          #{i + 1}
+                {data.incoming.map((run, i) => {
+                  const isOpening =
+                    parseFloat(run.loss_percentage) === 0 &&
+                    parseFloat(run.input_weight) === 0;
+
+                  return (
+                    <div
+                      key={i}
+                      className={`bg-white rounded-2xl p-6 shadow-lg border-2 hover:shadow-2xl transition-all duration-300 split-item ${
+                        isOpening
+                          ? 'border-purple-100 hover:border-purple-300'
+                          : 'border-green-100 hover:border-green-300'
+                      }`}
+                      style={{ animationDelay: `${i * 0.1}s` }}
+                    >
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-4">
+                          <div
+                            className={`w-12 h-12 rounded-xl flex items-center justify-center font-black ${
+                              isOpening
+                                ? 'bg-purple-100 text-purple-700'
+                                : 'bg-gradient-to-br from-green-100 to-emerald-100 text-green-700'
+                            }`}
+                          >
+                            {isOpening ? (
+                              <i className="fa-solid fa-box-archive"></i>
+                            ) : (
+                              `#${i + 1}`
+                            )}
+                          </div>
+                          <div>
+                            <p className="font-black text-[#3E2723] text-lg">
+                              {isOpening
+                                ? lang === 'ar'
+                                  ? 'رصيد افتتاحي'
+                                  : 'Opening Stock'
+                                : run.date}
+                            </p>
+                            {!isOpening ? (
+                              <p className="text-xs font-bold text-orange-600 uppercase">
+                                {lang === 'ar' ? 'فاقد:' : 'Loss:'}{' '}
+                                {parseFloat(
+                                  run.loss_percentage
+                                ).toFixed(1)}
+                                %
+                              </p>
+                            ) : (
+                              <p className="text-xs font-bold text-purple-600 uppercase">
+                                {run.date}
+                              </p>
+                            )}
+                          </div>
                         </div>
-                        <div>
-                          <p className="font-black text-[#3E2723] text-lg">{run.date}</p>
-                          <p className="text-xs font-bold text-orange-600 uppercase">
-                            {lang === 'ar' ? 'فاقد:' : 'Loss:'} {parseFloat(run.loss_percentage).toFixed(1)}%
+                        <div className="text-right">
+                          <p className="text-3xl font-black text-green-600">
+                            +{run.output_weight}
+                          </p>
+                          <p className="text-xs font-bold text-gray-400">
+                            KG
                           </p>
                         </div>
                       </div>
-                      <div className="text-right">
-                        <p className="text-3xl font-black text-green-600">+{run.output_weight}</p>
-                        <p className="text-xs font-bold text-gray-400">KG</p>
-                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
 
                 {data.incoming.length === 0 && (
                   <div className="text-center py-16 bg-white rounded-2xl border-2 border-gray-100">
                     <i className="fa-solid fa-fire text-5xl text-gray-300 mb-4"></i>
                     <p className="text-gray-400 font-bold">
-                      {lang === 'ar' ? 'لا توجد عمليات تحميص' : 'No roasting runs yet'}
+                      {lang === 'ar'
+                        ? 'لا توجد عمليات تحميص'
+                        : 'No roasting runs yet'}
                     </p>
                   </div>
                 )}
               </div>
             </div>
 
-            {/* Outgoing (Sales) */}
+            {/* Outgoing */}
             <div className="space-y-4">
               <div className="flex items-center justify-between mb-6">
                 <h2 className="text-2xl font-black text-red-700 flex items-center gap-3">
                   <div className="w-12 h-12 bg-gradient-to-br from-red-500 to-rose-600 rounded-2xl flex items-center justify-center shadow-lg">
                     <i className="fa-solid fa-cart-shopping text-white"></i>
                   </div>
-                  {lang === 'ar' ? 'الصادر (المبيعات)' : 'Outgoing (Sales)'}
+                  {lang === 'ar'
+                    ? 'الصادر (المبيعات)'
+                    : 'Outgoing (Sales)'}
                 </h2>
                 <span className="bg-red-100 text-red-700 px-4 py-2 rounded-full text-sm font-black">
-                  {data.outgoing.length} {lang === 'ar' ? 'عمليات' : 'sales'}
+                  {data.outgoing.length}{' '}
+                  {lang === 'ar' ? 'عمليات' : 'sales'}
                 </span>
               </div>
 
               <div className="space-y-4">
                 {data.outgoing.map((sale, i) => (
-                  <div 
-                    key={sale.id} 
+                  <div
+                    key={sale.id}
                     className="bg-white rounded-2xl p-6 shadow-lg border-2 border-red-100 hover:shadow-2xl hover:border-red-300 transition-all duration-300 split-item"
                     style={{ animationDelay: `${i * 0.1}s` }}
                   >
                     <div className="flex items-center justify-between">
                       <div className="flex-1">
-                        <p className="font-black text-[#3E2723] text-lg mb-1">{sale.customer_name}</p>
+                        <p className="font-black text-[#3E2723] text-lg mb-1">
+                          {sale.customer_name}
+                        </p>
                         <div className="flex items-center gap-3 text-xs font-semibold text-gray-500">
                           <span className="flex items-center gap-1">
                             <i className="fa-solid fa-calendar"></i>
@@ -628,8 +738,12 @@ const RoastedDetails = ({ lang }) => {
                         </div>
                       </div>
                       <div className="text-right">
-                        <p className="text-3xl font-black text-red-600">-{sale.weight_kg}</p>
-                        <p className="text-xs font-bold text-gray-400">KG</p>
+                        <p className="text-3xl font-black text-red-600">
+                          -{sale.weight_kg}
+                        </p>
+                        <p className="text-xs font-bold text-gray-400">
+                          KG
+                        </p>
                       </div>
                     </div>
                   </div>
@@ -639,7 +753,9 @@ const RoastedDetails = ({ lang }) => {
                   <div className="text-center py-16 bg-white rounded-2xl border-2 border-gray-100">
                     <i className="fa-solid fa-cart-shopping text-5xl text-gray-300 mb-4"></i>
                     <p className="text-gray-400 font-bold">
-                      {lang === 'ar' ? 'لا توجد مبيعات' : 'No sales yet'}
+                      {lang === 'ar'
+                        ? 'لا توجد مبيعات'
+                        : 'No sales yet'}
                     </p>
                   </div>
                 )}

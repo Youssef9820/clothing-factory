@@ -160,9 +160,124 @@ const NewSale = ({ lang }) => {
     });
   };
 
-  const removeItem = (index) => {
+const removeItem = (index) => {
     setItems(items.filter((_, i) => i !== index));
     showToast(lang === 'ar' ? 'تم حذف الصنف' : 'Item removed', 'info');
+  };
+
+  const printReceipt = (orderId, customerName, orderItems, financials) => {
+    const printWindow = window.open('', '_blank');
+    const { subtotal, discountAmount, finalTotal, paymentAmount, remainingBalance } = financials;
+    
+    const htmlContent = `
+      <!DOCTYPE html>
+      <html dir="rtl" lang="ar">
+      <head>
+        <title>فاتورة مبيعات #${orderId}</title>
+        <style>
+          body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; padding: 20px; color: #000; }
+          .container { max-width: 210mm; margin: 0 auto; border: 1px solid #eee; padding: 40px; min-height: 297mm; }
+          .header { text-align: center; margin-bottom: 40px; border-bottom: 2px solid #000; padding-bottom: 20px; }
+          .logo { width: 100px; height: auto; filter: grayscale(100%); margin-bottom: 15px; }
+          .info-grid { display: flex; justify-content: space-between; margin-bottom: 30px; border-bottom: 1px solid #ccc; padding-bottom: 20px; }
+          .info-item { font-size: 16px; font-weight: bold; }
+          table { width: 100%; border-collapse: collapse; margin-bottom: 30px; }
+          th { border-bottom: 2px solid #000; padding: 10px; text-align: right; font-weight: bold; }
+          td { border-bottom: 1px solid #eee; padding: 10px; text-align: right; }
+          .totals { margin-left: auto; width: 300px; }
+          .total-row { display: flex; justify-content: space-between; padding: 8px 0; font-size: 16px; }
+          .final-total { border-top: 2px solid #000; border-bottom: 2px solid #000; padding: 15px 0; font-weight: 900; font-size: 20px; margin-top: 10px; }
+          .footer { text-align: center; margin-top: 50px; font-size: 12px; color: #555; border-top: 1px solid #eee; padding-top: 20px; }
+          @media print {
+            body { padding: 0; }
+            .container { border: none; padding: 0; }
+            @page { size: A4; margin: 20mm; }
+          }
+        </style>
+      </head>
+      <body>
+        <div class="container">
+          <div class="header">
+            <img src="/logo.png" class="logo" alt="Patria Coffee" />
+            <h1>فاتورة مبيعات</h1>
+            <h3>Patria Coffee Beans</h3>
+          </div>
+
+          <div class="info-grid">
+            <div class="info-item">
+              رقم الفاتورة: #${orderId}
+            </div>
+            <div class="info-item">
+              التاريخ: ${new Date().toLocaleDateString('ar-EG')}
+            </div>
+            <div class="info-item">
+              العميل: ${customerName}
+            </div>
+          </div>
+
+          <table>
+            <thead>
+              <tr>
+                <th style="width: 40%">الصنف</th>
+                <th style="width: 20%">الوزن (كجم)</th>
+                <th style="width: 20%">السعر</th>
+                <th style="width: 20%">الإجمالي</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${orderItems.map(item => `
+                <tr>
+                  <td>${item.name}</td>
+                  <td>${parseFloat(item.weight).toFixed(3)}</td>
+                  <td>${parseFloat(item.price_per_kg).toFixed(2)}</td>
+                  <td>${parseFloat(item.total).toFixed(2)}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+
+          <div class="totals">
+            <div class="total-row">
+              <span>المجموع الفرعي:</span>
+              <span>${subtotal.toFixed(2)}</span>
+            </div>
+            
+            ${discountAmount > 0 ? `
+            <div class="total-row" style="color: #555;">
+              <span>قيمة الخصم:</span>
+              <span>-${discountAmount.toFixed(2)}</span>
+            </div>
+            ` : ''}
+
+            <div class="total-row final-total">
+              <span>الإجمالي النهائي:</span>
+              <span>${finalTotal.toFixed(2)}</span>
+            </div>
+
+            <div class="total-row">
+              <span>المدفوع:</span>
+              <span>${paymentAmount.toFixed(2)}</span>
+            </div>
+
+            <div class="total-row">
+              <span>${remainingBalance > 0 ? 'المبلغ المتبقي:' : 'حالة الدفع:'}</span>
+              <span>${remainingBalance > 0 ? remainingBalance.toFixed(2) : 'مسدد'}</span>
+            </div>
+          </div>
+
+          <div class="footer">
+            <p>Patria Coffee Beans</p>
+          </div>
+        </div>
+        <script>
+          window.onload = function() { window.print(); }
+        </script>
+      </body>
+      </html>
+    `;
+
+    printWindow.document.write(htmlContent);
+    printWindow.document.close();
   };
 
   const handleSubmit = async () => {
@@ -171,9 +286,10 @@ const NewSale = ({ lang }) => {
       return;
     }
 
-    try {
+   try {
       setSaving(true);
-      await api.post('/api/products/create-sale/', {
+      // Fixed: Capture the response to get the Order ID
+      const res = await api.post('/api/products/create-sale/', {
         customer_id: selectedCustomerId,
         date: orderDate,
         items: items,
@@ -182,8 +298,21 @@ const NewSale = ({ lang }) => {
         payment_date: payment.date
       });
       
+      // Print Receipt Logic
+      const customer = customers.find(c => c.id === parseInt(selectedCustomerId));
+      const customerName = customer ? customer.name : 'Unknown';
+      
+      printReceipt(res.data.order_id, customerName, items, {
+        subtotal,
+        discountAmount,
+        finalTotal,
+        paymentAmount,
+        remainingBalance
+      });
+
       showToast(lang === 'ar' ? 'تم حفظ الفاتورة بنجاح' : 'Invoice saved successfully', 'success');
-      setTimeout(() => navigate('/sales-history'), 1500);
+      // Slightly increased delay to allow print window to open safely before navigation
+      setTimeout(() => navigate('/sales-history'), 2000);
     } catch (err) {
       const errorMsg = err.response?.data?.error || err.response?.data?.message || (lang === 'ar' ? 'حدث خطأ في حفظ الفاتورة' : 'Error saving invoice');
       showToast(errorMsg, 'error');

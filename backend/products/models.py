@@ -35,6 +35,7 @@ class Batch(models.Model):
     price_per_kg = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     total_cost = models.DecimalField(max_digits=10, decimal_places=2)
     paid_amount = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    is_opening_stock = models.BooleanField(default=False)
 
     def __str__(self):
         return f"{self.coffee_type.name} - {self.date}"
@@ -151,6 +152,7 @@ class FlavorBatch(models.Model):
     price_per_kg = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     total_cost = models.DecimalField(max_digits=10, decimal_places=2)
     paid_amount = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    is_opening_stock = models.BooleanField(default=False)
 
 class FlavorPayment(models.Model):
     batch = models.ForeignKey(FlavorBatch, on_delete=models.CASCADE, related_name='payments')
@@ -293,4 +295,6 @@ class SalesOrderRoastedUsage(models.Model):
     cost_at_sale = models.DecimalField(max_digits=10, decimal_places=2)
 
     def __str__(self):
-        return f"{self.weight_used}kg of {self.roasted_inventory} for INV-{self.sales_order.id}"    
+        return f"{self.weight_used}kg of {self.roasted_inventory} for INV-{self.sales_order.id}"   
+    
+     
