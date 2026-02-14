@@ -7,15 +7,17 @@ from .views import (
     settle_customer_payment, create_sale, customer_list, financial_dashboard,
         dashboard_summary, create_roast_recipe, RoastRecipeListView, roasted_item_detail,  
         add_initial_balance, customer_balance_report, sales_product_report, update_customer_opening,
-        full_system_backup, get_available_dates
+        full_system_backup, get_available_dates, CoffeeTypeDetailView, update_blend_recipe
 
 )
 
 urlpatterns = [
     path('green-coffee/', CoffeeTypeView.as_view(), name='green-coffee-list'),
+    path('green-coffee/<int:pk>/', CoffeeTypeDetailView.as_view(), name='green-coffee-detail'),
     path('batches/', BatchCreateView.as_view(), name='batch-create'),
     path('settle-payment/', settle_payment, name='settle-payment'),
     path('create-recipe/', create_recipe, name='create-recipe'),
+    path('update-recipe/<int:pk>/', update_blend_recipe, name='update-recipe'),
     path('blends-list/', BlendListView.as_view(), name='blend-list'),
     path('produce/', produce_blend, name='produce-blend'),
     path('blended-inventory/', BlendedInventoryListView.as_view(), name='blended-inventory'),
@@ -40,6 +42,7 @@ urlpatterns = [
     path('reports/available-dates/', get_available_dates, name='available-dates'),
     path('customers/update-opening/', update_customer_opening, name='update-customer-opening'),
     path('system-backup/', full_system_backup, name='system-backup'),
+    
 
 ]
 

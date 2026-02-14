@@ -154,6 +154,10 @@ const App = () => {
     paid_amount: '',
   });
 
+// --- Edit Name State ---
+  const [editTypeModal, setEditTypeModal] = useState({ isOpen: false, id: null });
+  const [editTypeName, setEditTypeName] = useState('');
+
 // --- Opening Stock State ---
   const [initBalModal, setInitBalModal] = useState({ isOpen: false, item: null });
   const [initBalData, setInitBalData] = useState({ weight: '', price: '', date: new Date().toISOString().split('T')[0] });
@@ -181,9 +185,11 @@ const App = () => {
 
   const fetchData = async () => {
     setLoading(true);
-    try {
+try {
       const res = await api.get('/api/products/green-coffee/');
-      setTypes(res.data);
+      // Sort by ID so the order never changes on edit
+      const sortedData = res.data.sort((a, b) => a.id - b.id);
+      setTypes(sortedData);
     } catch (err) {
       showToast(t.errorFetchData, 'error');
       console.error('Fetch error:', err);
@@ -228,26 +234,22 @@ const App = () => {
     return errors;
   };
 
-  const handleSaveType = async () => {
-    const error = validateTypeName(newTypeName);
-    if (error) {
-      setFormErrors({ name: error });
-      return;
-    }
-
-    setFormErrors({});
+const handleUpdateType = async () => {
+    if (!editTypeName.trim()) return;
 
     try {
-      await api.post('/api/products/green-coffee/', {
-        name: newTypeName.trim(),
+      setLoading(true);
+      await api.put(`/api/products/green-coffee/${editTypeModal.id}/`, {
+        name: editTypeName.trim()
       });
-      await fetchData();
-      setShowTypeModal(false);
-      setNewTypeName('');
-      showToast(t.successTypeAdded, 'success');
+      
+      showToast(lang === 'ar' ? 'تم تحديث الاسم بنجاح' : 'Name updated successfully', 'success');
+      setEditTypeModal({ isOpen: false, id: null });
+      fetchData();
     } catch (err) {
-      console.error('Error details:', err.response?.data);
-      showToast(t.errorServer, 'error');
+      showToast(lang === 'ar' ? 'فشل التحديث' : 'Update failed', 'error');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -453,6 +455,16 @@ const App = () => {
                             className="bg-purple-100 text-purple-600 px-3 py-2 rounded-lg font-bold hover:bg-purple-600 hover:text-white transition-all shadow-sm"
                           >
                             <i className="fa-solid fa-box-archive"></i>
+                          </button>
+                          <button 
+                            onClick={() => {
+                              setEditTypeModal({ isOpen: true, id: type.id });
+                              setEditTypeName(type.name);
+                            }}
+                            className="bg-orange-100 text-orange-600 px-3 py-2 rounded-lg font-bold hover:bg-orange-500 hover:text-white transition-all shadow-sm"
+                            title={lang === 'ar' ? 'تعديل الاسم' : 'Edit Name'}
+                          >
+                            <i className="fa-solid fa-pen-to-square"></i>
                           </button>
 
                           <button
@@ -870,6 +882,47 @@ const App = () => {
           </div>
         </div>
       )}
+
+      {/* MODAL 5: EDIT TYPE NAME */}
+      {editTypeModal.isOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-fade-in">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden animate-scale-in">
+            <div className="bg-orange-500 p-5 text-white flex justify-between items-center">
+              <h3 className="font-bold text-xl flex items-center gap-2">
+                <i className="fa-solid fa-pen-to-square"></i>
+                {lang === 'ar' ? 'تعديل الاسم' : 'Edit Name'}
+              </h3>
+              <button
+                onClick={() => setEditTypeModal({ isOpen: false, id: null })}
+                className="text-2xl hover:scale-110 transition-transform"
+              >
+                &times;
+              </button>
+            </div>
+            
+            <div className="p-6">
+              <label className="block text-xs font-bold text-gray-500 uppercase mb-2">
+                {lang === 'ar' ? 'الاسم الجديد' : 'New Name'}
+              </label>
+              <input
+                type="text"
+                value={editTypeName}
+                onChange={(e) => setEditTypeName(e.target.value)}
+                className="w-full border-2 p-4 rounded-xl mb-4 outline-none focus:border-orange-500 transition-all font-bold"
+                autoFocus
+              />
+              
+              <button
+                onClick={handleUpdateType}
+                className="w-full bg-orange-500 text-white py-4 rounded-xl font-bold hover:bg-orange-600 transition-all shadow-lg hover:shadow-xl"
+              >
+                {t.save}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* MODAL 4: OPENING STOCK (INITIAL BALANCE) */}
       {initBalModal.isOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-fade-in">

@@ -28,6 +28,11 @@ class CoffeeTypeView(generics.ListCreateAPIView):
     queryset = CoffeeType.objects.all()
     serializer_class = CoffeeTypeSerializer
 
+# Allow Editing/Deleting a specific Green Coffee Type
+class CoffeeTypeDetailView(generics.RetrieveUpdateDestroyAPIView):
+    queryset = CoffeeType.objects.all()
+    serializer_class = CoffeeTypeSerializer    
+
 class BatchCreateView(generics.CreateAPIView):
     queryset = Batch.objects.all()
     serializer_class = BatchSerializer
@@ -128,6 +133,41 @@ def create_recipe(request):
             standard_weight_kg=item['weight']
         )
     return Response({'status': 'success', 'id': blend.id})
+
+@api_view(['PUT'])
+@transaction.atomic
+def update_blend_recipe(request, pk):
+    """
+    Updates a blend's name and fully replaces its ingredients.
+    """
+    try:
+        blend = Blend.objects.get(pk=pk)
+    except Blend.DoesNotExist:
+        return Response({'error': 'Blend not found'}, status=404)
+
+    # 1. Update Name
+    new_name = request.data.get('name')
+    if new_name:
+        blend.name = new_name
+        blend.save()
+
+    # 2. Update Ingredients (Delete old, Create new)
+    ingredients_data = request.data.get('ingredients')
+    if ingredients_data is not None:
+        # Wipe old ingredients
+        BlendIngredient.objects.filter(blend=blend).delete()
+        
+        # Add new ones
+        for item in ingredients_data:
+            BlendIngredient.objects.create(
+                blend=blend, 
+                coffee_type_id=item.get('coffee_type') if item.get('type') == 'coffee' else None, 
+                roast_level=item.get('roast_level') if item.get('type') == 'coffee' else None,
+                flavor_type_id=item.get('flavor_type') if item.get('type') == 'flavor' else None, 
+                standard_weight_kg=item['weight']
+            )
+
+    return Response({'status': 'success', 'message': 'Recipe updated'})
 
 @api_view(['POST'])
 def create_roast_recipe(request):
