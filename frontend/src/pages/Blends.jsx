@@ -34,6 +34,8 @@ const Blends = ({ lang }) => {
   const [productionWaste, setProductionWaste] = useState(0);
   const [prodIngredients, setProdIngredients] = useState([]);
 
+  // NEW: Target Total Weight for scaling
+  const [targetTotalWeight, setTargetTotalWeight] = useState("");
   useEffect(() => {
     fetchInitialData();
   }, []);
@@ -277,7 +279,7 @@ const Blends = ({ lang }) => {
     setProdIngredients(updated);
   };
 
-  const updateProdIngredientItem = (idx, id) => {
+const updateProdIngredientItem = (idx, id) => {
     const updated = [...prodIngredients];
     const type = updated[idx].type;
     
@@ -293,6 +295,21 @@ const Blends = ({ lang }) => {
       updated[idx].stock = r ? parseFloat(r.total_weight) : 0;
     }
     setProdIngredients(updated);
+  };
+
+  // NEW: Handle Scaling
+  const handleTargetWeightChange = (newTotal) => {
+    setTargetTotalWeight(newTotal);
+    const total = parseFloat(newTotal);
+    
+    if (!isNaN(total) && total > 0) {
+      const updated = prodIngredients.map(ing => ({
+        ...ing,
+        // New Weight = New Total * Original Ratio
+        weight: (total * (ing.ratio || 0)).toFixed(3)
+      }));
+      setProdIngredients(updated);
+    }
   };
 
   if (loading) {
@@ -456,7 +473,6 @@ const Blends = ({ lang }) => {
                     ? 'border-red-500 bg-red-50/50 focus:border-red-600' 
                     : 'border-gray-200 focus:border-[#556B2F] focus:shadow-lg focus:ring-4 focus:ring-[#556B2F]/10'
                 }`}
-                placeholder={lang === 'ar' ? 'مثال: بلند السفير المميز' : 'e.g., Premium House Blend'}
                 onChange={(e) => {
                   setRecipeName(e.target.value);
                   if (recipeErrors.recipeName) {
@@ -559,7 +575,6 @@ const Blends = ({ lang }) => {
                       <div className="relative">
                         <input 
                           type="number" 
-                          placeholder="0.00" 
                           className={`w-32 border-2 p-3 rounded-xl text-center font-black text-lg bg-white transition-all ${
                             recipeErrors[`weight_${idx}`]
                               ? 'border-red-500 text-red-600'
@@ -727,7 +742,7 @@ const Blends = ({ lang }) => {
           </div>
         </div>
       ) : (
-        /* Production Tab - Keep existing production logic */
+        /* Production Tab */
         <div className="bg-white p-8 rounded-3xl shadow-xl border-2 border-gray-100 space-y-6">
           <div>
             <label className="block text-sm font-black text-gray-700 mb-3 uppercase tracking-wide">
@@ -739,15 +754,23 @@ const Blends = ({ lang }) => {
                 const recipe = savedRecipes.find(r => r.id === parseInt(e.target.value));
                 setSelectedRecipe(recipe);
                 if (recipe) {
+                  // Calculate Total Standard Weight for Ratios
+                  const totalStandard = recipe.ingredients.reduce((sum, i) => sum + parseFloat(i.standard_weight_kg || i.weight || 0), 0);
+                  setTargetTotalWeight(totalStandard);
+
                   const resolved = recipe.ingredients.map(ing => {
+                    const stdWeight = parseFloat(ing.standard_weight_kg || ing.weight || 0);
+                    const ratio = totalStandard > 0 ? (stdWeight / totalStandard) : 0;
+
                     if (ing.type === 'flavor') {
                       const f = flavors.find(x => x.id === ing.flavor_type);
                       return { 
                         type: 'flavor', 
                         id: String(ing.flavor_type), 
                         name: f ? f.name : 'Unknown', 
-                        weight: String(ing.standard_weight_kg || ing.weight), 
-                        stock: f ? parseFloat(f.total_weight || 0) : 0 
+                        weight: String(stdWeight), 
+                        stock: f ? parseFloat(f.total_weight || 0) : 0,
+                        ratio: ratio
                       };
                     } else {
                       const greenCoffee = coffeeTypes.find(c => c.id === ing.coffee_type);
@@ -760,14 +783,16 @@ const Blends = ({ lang }) => {
                         type: 'coffee',
                         id: rItem ? String(rItem.id) : '',
                         name: `${greenCoffee?.name || 'Unknown'} - ${ing.roast_level}`,
-                        weight: String(ing.standard_weight_kg || ing.weight),
-                        stock: rItem ? parseFloat(rItem.total_weight || 0) : 0
+                        weight: String(stdWeight),
+                        stock: rItem ? parseFloat(rItem.total_weight || 0) : 0,
+                        ratio: ratio
                       };
                     }
                   });
                   setProdIngredients(resolved);
                 } else {
                   setProdIngredients([]);
+                  setTargetTotalWeight("");
                 }
               }}
               value={selectedRecipe?.id || ""}
@@ -781,6 +806,7 @@ const Blends = ({ lang }) => {
 
           {selectedRecipe && (
             <div className="p-6 bg-gradient-to-br from-gray-50 to-white rounded-2xl border-2 border-dashed border-gray-300">
+
               <div className="flex justify-between items-center mb-6">
                 <h3 className="font-black text-[#3E2723] text-xl flex items-center gap-3">
                   <div className="w-10 h-10 bg-gradient-to-br from-[#556B2F] to-[#6B8E23] rounded-xl flex items-center justify-center">
@@ -849,15 +875,23 @@ const Blends = ({ lang }) => {
                             }
                           </select>
                           
+                          {/* Cost and Stock info - Show when item is selected */}
                           {ing.id && (
-                            <div className="flex justify-between text-xs font-bold mt-2 px-1">
+                            <div className="flex justify-between text-[11px] font-bold mt-2 px-1">
                               <span className="text-gray-600">
-                                {lang === 'ar' ? 'التكلفة: ' : 'Cost: '}
-                                <span className="text-[#3E2723]">{costPerKg} EGP/kg</span>
+                                {lang === 'ar' ? 'الوحدة: ' : 'Unit: '}
+                                <span className="text-[#3E2723]">{costPerKg}</span>
                               </span>
+                              
+                              {/* Row Total Price Display */}
+                              <span className="text-blue-700 bg-blue-50 px-2 rounded-md">
+                                {lang === 'ar' ? 'الإجمالي: ' : 'Total: '}
+                                {(parseFloat(ing.weight || 0) * parseFloat(costPerKg)).toFixed(2)}
+                              </span>
+
                               <span className={isLow ? 'text-red-600 animate-pulse' : 'text-[#556B2F]'}>
-                                {lang === 'ar' ? 'المتوفر: ' : 'Stock: '} 
-                                <span className="font-black">{ing.stock.toFixed(2)} kg</span>
+                                {lang === 'ar' ? 'المخزون: ' : 'Stock: '} 
+                                <span className="font-black">{ing.stock.toFixed(2)}</span>
                               </span>
                             </div>
                           )}
@@ -893,9 +927,10 @@ const Blends = ({ lang }) => {
                 )}
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 p-6 bg-white rounded-3xl border-2 border-[#556B2F]/20 shadow-inner">
-                <div className="space-y-3">
-                  <label className="font-black text-[#3E2723] block text-sm uppercase tracking-wide">
+              {/* WASTE INPUT & CALCULATION BOX */}
+              <div className="space-y-6">
+                <div>
+                  <label className="font-black text-[#3E2723] block text-sm uppercase tracking-wide mb-3">
                     {lang === 'ar' ? '🔥 وزن الهالك / الفاقد' : '🔥 Waste / Loss Weight'}
                   </label>
                   <div className="relative">
@@ -904,12 +939,28 @@ const Blends = ({ lang }) => {
                       value={productionWaste}
                       className="w-full border-3 border-orange-300 p-5 rounded-2xl text-2xl font-black text-orange-600 outline-none focus:border-orange-500 bg-orange-50/50 hover:bg-orange-50 transition-all duration-300"
                       onChange={(e) => setProductionWaste(e.target.value)}
-                      placeholder="0.00"
                     />
                     <span className="absolute right-5 top-1/2 -translate-y-1/2 font-black text-orange-400 text-sm">KG</span>
                   </div>
                 </div>
 
+                {/* TOTAL OUTPUT WEIGHT INPUT - Moved here */}
+                <div>
+                  <label className="font-black text-[#3E2723] block text-sm uppercase tracking-wide mb-3">
+                    {lang === 'ar' ? 'وزن الناتج النهائي' : 'Total Output Weight'}
+                  </label>
+                  <div className="relative">
+                    <input 
+                      type="number" 
+                      value={targetTotalWeight}
+                      onChange={(e) => handleTargetWeightChange(e.target.value)}
+                      className="w-full border-3 border-blue-300 p-5 rounded-2xl text-2xl font-black text-blue-600 outline-none focus:border-blue-500 bg-blue-50/50 hover:bg-blue-50 transition-all duration-300"
+                    />
+                    <span className="absolute right-5 top-1/2 -translate-y-1/2 font-black text-blue-400 text-sm">KG</span>
+                  </div>
+                </div>
+
+                {/* CALCULATION BOX */}
                 <div className="bg-gradient-to-br from-[#556B2F] to-[#6B8E23] text-white p-6 rounded-2xl space-y-3 shadow-2xl">
                   {(() => {
                     const totalInput = prodIngredients.reduce((sum, ing) => sum + parseFloat(ing.weight || 0), 0);
@@ -932,10 +983,6 @@ const Blends = ({ lang }) => {
 
                     return (
                       <>
-                        <div className="flex justify-between border-b border-white/20 pb-2 text-xs opacity-80">
-                          <span>{lang === 'ar' ? 'إجمالي تكلفة المواد' : 'Raw Material Cost'}</span>
-                          <span className="font-bold">{totalRawCost.toFixed(2)} EGP</span>
-                        </div>
                         <div className="flex justify-between border-b border-white/20 pb-2">
                           <span>{lang === 'ar' ? 'إجمالي الوزن' : 'Total Weight'}</span>
                           <span className="font-black text-lg">{totalInput.toFixed(2)} kg</span>
@@ -948,9 +995,17 @@ const Blends = ({ lang }) => {
                           <span className="font-black text-lg">{lang === 'ar' ? 'الإنتاج الصافي' : 'Final Yield'}</span>
                           <span className="font-black text-3xl">{finalWeight.toFixed(2)} kg</span>
                         </div>
-                        <div className="flex justify-between pt-2 border-t border-white/20 mt-2 bg-white/10 -mx-6 px-6 py-3 rounded-b-2xl">
-                          <span className="font-bold text-yellow-200">{lang === 'ar' ? '💰 سعر الكيلو النهائي' : '💰 Final Cost/kg'}</span>
-                          <span className="font-black text-2xl text-yellow-300">{finalPricePerKg} EGP</span>
+                        
+                        {/* TOTAL BATCH COST */}
+                        <div className="flex justify-between items-center bg-white/20 -mx-6 px-6 py-3 mt-4">
+                          <span className="font-bold">{lang === 'ar' ? 'إجمالي التكلفة' : 'Total Batch Cost'}</span>
+                          <span className="font-black text-3xl text-white">{totalRawCost.toFixed(2)} <span className="text-sm">EGP</span></span>
+                        </div>
+
+                        {/* UNIT COST */}
+                        <div className="flex justify-between pt-2 border-t border-white/20 bg-white/10 -mx-6 px-6 py-2 rounded-b-2xl">
+                          <span className="font-bold text-yellow-200 text-sm">{lang === 'ar' ? 'سعر الكيلو النهائي' : 'Final Cost/kg'}</span>
+                          <span className="font-black text-xl text-yellow-300">{finalPricePerKg} EGP</span>
                         </div>
                       </>
                     );
