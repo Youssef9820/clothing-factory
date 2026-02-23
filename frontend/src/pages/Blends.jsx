@@ -758,11 +758,12 @@ const updateProdIngredientItem = (idx, id) => {
                   const totalStandard = recipe.ingredients.reduce((sum, i) => sum + parseFloat(i.standard_weight_kg || i.weight || 0), 0);
                   setTargetTotalWeight(totalStandard);
 
-                  const resolved = recipe.ingredients.map(ing => {
+                const resolved = recipe.ingredients.map(ing => {
                     const stdWeight = parseFloat(ing.standard_weight_kg || ing.weight || 0);
                     const ratio = totalStandard > 0 ? (stdWeight / totalStandard) : 0;
 
-                    if (ing.type === 'flavor') {
+                    // CHECK: Use flavor_type existence to determine type
+                    if (ing.flavor_type) {
                       const f = flavors.find(x => x.id === ing.flavor_type);
                       return { 
                         type: 'flavor', 

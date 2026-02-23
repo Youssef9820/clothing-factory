@@ -51,9 +51,10 @@ class CoffeeTypeSerializer(serializers.ModelSerializer):
 
 class BlendIngredientSerializer(serializers.ModelSerializer):
     coffee_type_name = serializers.ReadOnlyField(source='coffee_type.name')
+    flavor_name = serializers.ReadOnlyField(source='flavor_type.name')
     class Meta:
         model = BlendIngredient
-        fields = ['id', 'coffee_type', 'coffee_type_name', 'roast_level', 'standard_weight_kg']
+        fields = ['id', 'coffee_type', 'coffee_type_name', 'roast_level', 'flavor_type', 'flavor_name', 'standard_weight_kg']
 
 class BlendSerializer(serializers.ModelSerializer):
     ingredients = BlendIngredientSerializer(many=True, read_only=True)
