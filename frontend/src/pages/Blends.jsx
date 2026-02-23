@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import api from '../api';
+import SearchableSelect from './SearchableSelect';
 
 const Blends = ({ lang }) => {
   const [activeTab, setActiveTab] = useState('recipe');
@@ -34,8 +35,12 @@ const Blends = ({ lang }) => {
   const [productionWaste, setProductionWaste] = useState(0);
   const [prodIngredients, setProdIngredients] = useState([]);
 
-  // NEW: Target Total Weight for scaling
+  // Target Total Weight for scaling
   const [targetTotalWeight, setTargetTotalWeight] = useState("");
+
+  // ── helpers ──────────────────────────────────────────────────────────────
+  const searchLabel = lang === 'ar' ? 'بحث' : 'Search';
+
   useEffect(() => {
     fetchInitialData();
   }, []);
@@ -185,7 +190,7 @@ const Blends = ({ lang }) => {
     setRecipeErrors(rest);
   };
 
-  // Production handlers (keeping existing logic)
+  // Production handlers
   const handleProduction = async () => {
     if (!selectedRecipe || prodIngredients.length === 0) return;
     
@@ -279,7 +284,7 @@ const Blends = ({ lang }) => {
     setProdIngredients(updated);
   };
 
-const updateProdIngredientItem = (idx, id) => {
+  const updateProdIngredientItem = (idx, id) => {
     const updated = [...prodIngredients];
     const type = updated[idx].type;
     
@@ -297,7 +302,6 @@ const updateProdIngredientItem = (idx, id) => {
     setProdIngredients(updated);
   };
 
-  // NEW: Handle Scaling
   const handleTargetWeightChange = (newTotal) => {
     setTargetTotalWeight(newTotal);
     const total = parseFloat(newTotal);
@@ -305,13 +309,34 @@ const updateProdIngredientItem = (idx, id) => {
     if (!isNaN(total) && total > 0) {
       const updated = prodIngredients.map(ing => ({
         ...ing,
-        // New Weight = New Total * Original Ratio
         weight: (total * (ing.ratio || 0)).toFixed(3)
       }));
       setProdIngredients(updated);
     }
   };
 
+  // ── option builders ───────────────────────────────────────────────────────
+  const typeOptions = [
+    { value: 'coffee', label: `☕ ${lang === 'ar' ? 'بن محمص' : 'Roasted Bean'}` },
+    { value: 'flavor', label: `🌸 ${lang === 'ar' ? 'نكهة' : 'Flavor'}` },
+  ];
+
+  const roastedOptions = roastedStock.map(r => ({
+    value: String(r.id),
+    label: `${r.coffee_name} - ${r.roast_level}`,
+  }));
+
+  const flavorOptions = flavors.map(f => ({
+    value: String(f.id),
+    label: f.name,
+  }));
+
+  const recipeOptions = savedRecipes.map(r => ({
+    value: String(r.id),
+    label: r.name,
+  }));
+
+  // ── loading / error screens (unchanged) ──────────────────────────────────
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-screen">
@@ -442,7 +467,6 @@ const updateProdIngredientItem = (idx, id) => {
         <div className="space-y-8">
           {/* Recipe Form */}
           <div className="bg-white p-8 rounded-3xl shadow-xl border-2 border-gray-100">
-            {/* Form Header */}
             {editingRecipeId && (
               <div className="mb-6 p-4 bg-blue-50 border-2 border-blue-200 rounded-2xl flex items-center gap-3">
                 <div className="bg-blue-500 text-white w-10 h-10 rounded-full flex items-center justify-center">
@@ -504,6 +528,12 @@ const updateProdIngredientItem = (idx, id) => {
                 {recipeIngredients.map((ing, idx) => {
                   const hasError = recipeErrors[`ingredient_${idx}`] || recipeErrors[`weight_${idx}`];
                   
+                  // current roasted item id for this ingredient
+                  const currentRoastedId = roastedStock.find(r => 
+                    r.coffee_name === coffeeTypes.find(c => c.id === ing.coffee_type)?.name && 
+                    r.roast_level === ing.roast_level
+                  )?.id || "";
+
                   return (
                     <div 
                       key={idx} 
@@ -517,61 +547,50 @@ const updateProdIngredientItem = (idx, id) => {
                         {idx + 1}
                       </div>
 
-                      <select 
-                        className="w-40 border-2 border-gray-200 p-3 rounded-xl text-sm font-black bg-white hover:border-[#556B2F] transition-all cursor-pointer"
+                      {/* Type selector */}
+                      <SearchableSelect
                         value={ing.type || 'coffee'}
-                        onChange={(e) => {
+                        onChange={(val) => {
                           const newIng = [...recipeIngredients];
-                          newIng[idx].type = e.target.value;
+                          newIng[idx].type = val;
                           newIng[idx].coffee_type = "";
                           newIng[idx].flavor_type = "";
                           newIng[idx].roast_level = "";
                           setRecipeIngredients(newIng);
                         }}
-                      >
-                        <option value="coffee">☕ {lang === 'ar' ? 'بن محمص' : 'Roasted Bean'}</option>
-                        <option value="flavor">🌸 {lang === 'ar' ? 'نكهة' : 'Flavor'}</option>
-                      </select>
+                        options={typeOptions}
+                        searchPlaceholder={searchLabel}
+                        className="w-44"
+                      />
 
+                      {/* Item selector */}
                       {ing.type === 'flavor' ? (
-                        <select 
-                          className={`flex-1 border-2 p-3 rounded-xl font-semibold bg-white transition-all cursor-pointer ${
-                            recipeErrors[`ingredient_${idx}`]
-                              ? 'border-red-500'
-                              : 'border-gray-200 hover:border-[#556B2F]'
-                          }`}
-                          value={ing.flavor_type}
-                          onChange={(e) => {
+                        <SearchableSelect
+                          value={String(ing.flavor_type)}
+                          onChange={(val) => {
                             const newIng = [...recipeIngredients];
-                            newIng[idx].flavor_type = e.target.value;
+                            newIng[idx].flavor_type = val;
                             setRecipeIngredients(newIng);
                             const { [`ingredient_${idx}`]: _, ...rest } = recipeErrors;
                             setRecipeErrors(rest);
                           }}
-                        >
-                          <option value="">-- {lang === 'ar' ? 'اختر النكهة' : 'Select Flavor'} --</option>
-                          {flavors.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
-                        </select>
+                          options={flavorOptions}
+                          placeholder={`-- ${lang === 'ar' ? 'اختر النكهة' : 'Select Flavor'} --`}
+                          searchPlaceholder={searchLabel}
+                          className={`flex-1 ${recipeErrors[`ingredient_${idx}`] ? 'ring-2 ring-red-400 rounded-xl' : ''}`}
+                        />
                       ) : (
-                        <select 
-                          className={`flex-1 border-2 p-3 rounded-xl font-semibold bg-white transition-all cursor-pointer text-[#3E2723] ${
-                            recipeErrors[`ingredient_${idx}`]
-                              ? 'border-red-500'
-                              : 'border-gray-200 hover:border-[#556B2F]'
-                          }`}
-                          value={roastedStock.find(r => 
-                            r.coffee_name === coffeeTypes.find(c => c.id === ing.coffee_type)?.name && 
-                            r.roast_level === ing.roast_level
-                          )?.id || ""}
-                          onChange={(e) => handleRecipeItemChange(idx, e.target.value)}
-                        >
-                          <option value="">-- {lang === 'ar' ? 'اختر البن المحمص' : 'Select Roasted Coffee'} --</option>
-                          {roastedStock.map(r => (
-                            <option key={r.id} value={r.id}>{r.coffee_name} - {r.roast_level}</option>
-                          ))}
-                        </select>
+                        <SearchableSelect
+                          value={String(currentRoastedId)}
+                          onChange={(val) => handleRecipeItemChange(idx, val)}
+                          options={roastedOptions}
+                          placeholder={`-- ${lang === 'ar' ? 'اختر البن المحمص' : 'Select Roasted Coffee'} --`}
+                          searchPlaceholder={searchLabel}
+                          className={`flex-1 ${recipeErrors[`ingredient_${idx}`] ? 'ring-2 ring-red-400 rounded-xl' : ''}`}
+                        />
                       )}
 
+                      {/* Weight input */}
                       <div className="relative">
                         <input 
                           type="number" 
@@ -647,7 +666,7 @@ const updateProdIngredientItem = (idx, id) => {
             </div>
           </div>
 
-          {/* Saved Recipes Section - Collapsible */}
+          {/* Saved Recipes Section */}
           <div className="bg-white rounded-3xl shadow-xl border-2 border-gray-100 overflow-hidden">
             <button
               onClick={() => setShowSavedRecipes(!showSavedRecipes)}
@@ -748,21 +767,19 @@ const updateProdIngredientItem = (idx, id) => {
             <label className="block text-sm font-black text-gray-700 mb-3 uppercase tracking-wide">
               {lang === 'ar' ? 'اختر الوصفة' : 'Select Recipe'}
             </label>
-            <select 
-              className="w-full border-2 border-gray-200 p-5 rounded-2xl font-bold text-[#3E2723] text-lg hover:border-[#556B2F] focus:border-[#556B2F] focus:shadow-lg transition-all duration-300 cursor-pointer bg-white"
-              onChange={(e) => {
-                const recipe = savedRecipes.find(r => r.id === parseInt(e.target.value));
-                setSelectedRecipe(recipe);
+            <SearchableSelect
+              value={selectedRecipe ? String(selectedRecipe.id) : ""}
+              onChange={(val) => {
+                const recipe = savedRecipes.find(r => r.id === parseInt(val));
+                setSelectedRecipe(recipe || null);
                 if (recipe) {
-                  // Calculate Total Standard Weight for Ratios
                   const totalStandard = recipe.ingredients.reduce((sum, i) => sum + parseFloat(i.standard_weight_kg || i.weight || 0), 0);
                   setTargetTotalWeight(totalStandard);
 
-                const resolved = recipe.ingredients.map(ing => {
+                  const resolved = recipe.ingredients.map(ing => {
                     const stdWeight = parseFloat(ing.standard_weight_kg || ing.weight || 0);
                     const ratio = totalStandard > 0 ? (stdWeight / totalStandard) : 0;
 
-                    // CHECK: Use flavor_type existence to determine type
                     if (ing.flavor_type) {
                       const f = flavors.find(x => x.id === ing.flavor_type);
                       return { 
@@ -771,7 +788,7 @@ const updateProdIngredientItem = (idx, id) => {
                         name: f ? f.name : 'Unknown', 
                         weight: String(stdWeight), 
                         stock: f ? parseFloat(f.total_weight || 0) : 0,
-                        ratio: ratio
+                        ratio,
                       };
                     } else {
                       const greenCoffee = coffeeTypes.find(c => c.id === ing.coffee_type);
@@ -779,14 +796,13 @@ const updateProdIngredientItem = (idx, id) => {
                         r.coffee_name === greenCoffee?.name && 
                         r.roast_level === ing.roast_level
                       );
-                      
                       return {
                         type: 'coffee',
                         id: rItem ? String(rItem.id) : '',
                         name: `${greenCoffee?.name || 'Unknown'} - ${ing.roast_level}`,
                         weight: String(stdWeight),
                         stock: rItem ? parseFloat(rItem.total_weight || 0) : 0,
-                        ratio: ratio
+                        ratio,
                       };
                     }
                   });
@@ -796,13 +812,11 @@ const updateProdIngredientItem = (idx, id) => {
                   setTargetTotalWeight("");
                 }
               }}
-              value={selectedRecipe?.id || ""}
-            >
-              <option value="">-- {lang === 'ar' ? 'اختر التوليفة للإنتاج' : 'Select Recipe to Produce'} --</option>
-              {savedRecipes.map(r => (
-                <option key={r.id} value={r.id}>{r.name}</option>
-              ))}
-            </select>
+              options={recipeOptions}
+              placeholder={`-- ${lang === 'ar' ? 'اختر التوليفة للإنتاج' : 'Select Recipe to Produce'} --`}
+              searchPlaceholder={searchLabel}
+              className="w-full"
+            />
           </div>
 
           {selectedRecipe && (
@@ -852,44 +866,37 @@ const updateProdIngredientItem = (idx, id) => {
                             : 'border-gray-100 bg-white hover:border-[#556B2F]/30 hover:shadow-md'
                         }`}
                       >
-                        <select 
-                          className="w-32 border-2 border-gray-200 p-3 rounded-xl text-xs font-black bg-white hover:border-[#556B2F] transition-all cursor-pointer"
+                        {/* Type selector */}
+                        <SearchableSelect
                           value={ing.type || 'coffee'}
-                          onChange={(e) => updateProdIngredientType(i, e.target.value)}
-                        >
-                          <option value="coffee">☕ {lang === 'ar' ? 'محمص' : 'Roasted'}</option>
-                          <option value="flavor">🌸 {lang === 'ar' ? 'نكهة' : 'Flavor'}</option>
-                        </select>
+                          onChange={(val) => updateProdIngredientType(i, val)}
+                          options={typeOptions}
+                          searchPlaceholder={searchLabel}
+                          className="w-36"
+                        />
 
                         <div className="flex-1">
-                          <select
-                            className="w-full border-2 border-gray-200 p-3 rounded-xl font-bold bg-white hover:border-[#556B2F] focus:border-[#556B2F] transition-all cursor-pointer text-[#3E2723]"
-                            value={ing.id || ""}
-                            onChange={(e) => updateProdIngredientItem(i, e.target.value)}
-                          >
-                            <option value="">-- {lang === 'ar' ? 'اختر الصنف' : 'Select Item'} --</option>
-                            {ing.type === 'flavor' 
-                              ? flavors.map(f => <option key={f.id} value={f.id}>{f.name}</option>)
-                              : roastedStock.map(r => (
-                                  <option key={r.id} value={r.id}>{r.coffee_name} - {r.roast_level}</option>
-                                ))
-                            }
-                          </select>
+                          {/* Item selector */}
+                          <SearchableSelect
+                            value={String(ing.id || "")}
+                            onChange={(val) => updateProdIngredientItem(i, val)}
+                            options={ing.type === 'flavor' ? flavorOptions : roastedOptions}
+                            placeholder={`-- ${lang === 'ar' ? 'اختر الصنف' : 'Select Item'} --`}
+                            searchPlaceholder={searchLabel}
+                            className="w-full"
+                          />
                           
-                          {/* Cost and Stock info - Show when item is selected */}
+                          {/* Cost and Stock info */}
                           {ing.id && (
                             <div className="flex justify-between text-[11px] font-bold mt-2 px-1">
                               <span className="text-gray-600">
                                 {lang === 'ar' ? 'الوحدة: ' : 'Unit: '}
                                 <span className="text-[#3E2723]">{costPerKg}</span>
                               </span>
-                              
-                              {/* Row Total Price Display */}
                               <span className="text-blue-700 bg-blue-50 px-2 rounded-md">
                                 {lang === 'ar' ? 'الإجمالي: ' : 'Total: '}
                                 {(parseFloat(ing.weight || 0) * parseFloat(costPerKg)).toFixed(2)}
                               </span>
-
                               <span className={isLow ? 'text-red-600 animate-pulse' : 'text-[#556B2F]'}>
                                 {lang === 'ar' ? 'المخزون: ' : 'Stock: '} 
                                 <span className="font-black">{ing.stock.toFixed(2)}</span>
@@ -928,7 +935,7 @@ const updateProdIngredientItem = (idx, id) => {
                 )}
               </div>
 
-              {/* WASTE INPUT & CALCULATION BOX */}
+              {/* WASTE + OUTPUT + CALC BOX */}
               <div className="space-y-6">
                 <div>
                   <label className="font-black text-[#3E2723] block text-sm uppercase tracking-wide mb-3">
@@ -945,7 +952,6 @@ const updateProdIngredientItem = (idx, id) => {
                   </div>
                 </div>
 
-                {/* TOTAL OUTPUT WEIGHT INPUT - Moved here */}
                 <div>
                   <label className="font-black text-[#3E2723] block text-sm uppercase tracking-wide mb-3">
                     {lang === 'ar' ? 'وزن الناتج النهائي' : 'Total Output Weight'}
@@ -973,11 +979,9 @@ const updateProdIngredientItem = (idx, id) => {
                       const item = isFlavor 
                         ? flavors.find(f => f.id === parseInt(ing.id))
                         : roastedStock.find(r => r.id === parseInt(ing.id));
-                      
-                      const totalWeight = item ? parseFloat(item.total_weight || 0) : 0;
-                      const totalValue = item ? parseFloat(item.total_value || 0) : 0;
-                      const avgPrice = totalWeight > 0 ? (totalValue / totalWeight) : 0;
-                      
+                      const tw = item ? parseFloat(item.total_weight || 0) : 0;
+                      const tv = item ? parseFloat(item.total_value || 0) : 0;
+                      const avgPrice = tw > 0 ? (tv / tw) : 0;
                       return sum + (avgPrice * parseFloat(ing.weight || 0));
                     }, 0);
                     const finalPricePerKg = finalWeight > 0 ? (totalRawCost / finalWeight).toFixed(2) : 0;
@@ -996,14 +1000,10 @@ const updateProdIngredientItem = (idx, id) => {
                           <span className="font-black text-lg">{lang === 'ar' ? 'الإنتاج الصافي' : 'Final Yield'}</span>
                           <span className="font-black text-3xl">{finalWeight.toFixed(2)} kg</span>
                         </div>
-                        
-                        {/* TOTAL BATCH COST */}
                         <div className="flex justify-between items-center bg-white/20 -mx-6 px-6 py-3 mt-4">
                           <span className="font-bold">{lang === 'ar' ? 'إجمالي التكلفة' : 'Total Batch Cost'}</span>
                           <span className="font-black text-3xl text-white">{totalRawCost.toFixed(2)} <span className="text-sm">EGP</span></span>
                         </div>
-
-                        {/* UNIT COST */}
                         <div className="flex justify-between pt-2 border-t border-white/20 bg-white/10 -mx-6 px-6 py-2 rounded-b-2xl">
                           <span className="font-bold text-yellow-200 text-sm">{lang === 'ar' ? 'سعر الكيلو النهائي' : 'Final Cost/kg'}</span>
                           <span className="font-black text-xl text-yellow-300">{finalPricePerKg} EGP</span>
