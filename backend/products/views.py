@@ -299,6 +299,19 @@ def produce_blend(request):
                 fb.weight_kg -= take
                 fb.save()
                 remaining -= take
+                
+                # FIX: Record usage correctly in the Flavor Usage table
+                ProductionFlavorUsage.objects.create(
+                    production_log=log_entry,
+                    flavor_batch=fb,
+                    weight_used=take
+                )
+            
+                total_cost += cost_chunk
+
+                fb.weight_kg -= take
+                fb.save()
+                remaining -= take
             
             ProductionIngredientUsage.objects.create(
                 production_log=log_entry,
