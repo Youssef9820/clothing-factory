@@ -244,9 +244,9 @@ const Blends = ({ lang }) => {
       }, { timeout: 10000 });
       
       showNotification('success', 
-        `${lang === 'ar' ? 'نجح الإنتاج! الوزن المنتج:' : 'Production successful! Produced:'} ${res.data.produced_weight}kg`
+        `${lang === 'ar' ? 'نجح الإنتاج! الوزن المنتج:' : 'Production successful! Produced:'} ${res.data.produced}kg`
       );
-      
+
       setSelectedRecipe(null);
       setProdIngredients([]);
       setProductionWaste(0);

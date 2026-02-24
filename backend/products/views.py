@@ -287,13 +287,16 @@ def produce_blend(request):
                 return Response({"error": f"Shortage of Flavor: {flav.name}"}, status=400)
 
             f_batches = FlavorBatch.objects.filter(flavor_type=flav, weight_kg__gt=0).order_by('date')
-            remaining = qty
-            cost_chunk = 0
+            remaining = decimal.Decimal(qty)
+            cost_chunk = decimal.Decimal(0)
             
             for fb in f_batches:
                 if remaining <= 0: break
                 take = min(fb.weight_kg, remaining)
-                chunk = take * fb.price_per_kg
+                
+                # PREVENT CRASH: If price is empty/null, treat it as 0
+                price = fb.price_per_kg if fb.price_per_kg is not None else 0
+                chunk = take * decimal.Decimal(price)
                 cost_chunk += chunk
                 
                 fb.weight_kg -= take
@@ -307,17 +310,6 @@ def produce_blend(request):
                     weight_used=take
                 )
             
-                total_cost += cost_chunk
-
-                fb.weight_kg -= take
-                fb.save()
-                remaining -= take
-            
-            ProductionIngredientUsage.objects.create(
-                production_log=log_entry,
-                flavor_type=flav,
-                weight_used=qty
-            )
             total_cost += cost_chunk
 
     final_weight = total_weight_in - waste_weight
