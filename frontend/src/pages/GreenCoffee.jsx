@@ -234,6 +234,29 @@ try {
     return errors;
   };
 
+const handleSaveType = async () => {
+    const error = validateTypeName(newTypeName);
+    if (error) {
+      setFormErrors({ name: error });
+      return;
+    }
+
+    setFormErrors({});
+
+    try {
+      await api.post('/api/products/green-coffee/', {
+        name: newTypeName.trim(),
+      });
+      await fetchData();
+      setShowTypeModal(false);
+      setNewTypeName('');
+      showToast(t.successTypeAdded, 'success');
+    } catch (err) {
+      console.error('Error details:', err.response?.data);
+      showToast(t.errorServer, 'error');
+    }
+  };
+
 const handleUpdateType = async () => {
     if (!editTypeName.trim()) return;
 

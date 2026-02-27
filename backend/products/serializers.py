@@ -47,7 +47,7 @@ class CoffeeTypeSerializer(serializers.ModelSerializer):
     batches = BatchSerializer(many=True, read_only=True)
     class Meta:
         model = CoffeeType
-        fields = ['id', 'name', 'total_weight', 'total_value', 'total_debt', 'batches']
+        fields =['id', 'name', 'total_weight', 'total_value', 'total_debt', 'batches', 'secondary_weight']
 
 class BlendIngredientSerializer(serializers.ModelSerializer):
     coffee_type_name = serializers.ReadOnlyField(source='coffee_type.name')
@@ -85,7 +85,7 @@ class BlendedInventorySerializer(serializers.ModelSerializer):
 
     class Meta:
         model = BlendedInventory
-        fields = ['id', 'blend_name', 'total_weight', 'total_value', 'price_per_kg', 'production_history']
+        fields =['id', 'blend_name', 'total_weight', 'total_value', 'price_per_kg', 'production_history', 'secondary_weight']
 
 class RoastingLogSerializer(serializers.ModelSerializer):
     coffee_name = serializers.ReadOnlyField(source='coffee_type.name')
@@ -100,7 +100,7 @@ class RoastedInventorySerializer(serializers.ModelSerializer):
 
     class Meta:
         model = RoastedInventory
-        fields = ['id', 'coffee_name', 'coffee_type_id', 'roast_level', 'total_weight', 'total_value', 'history']
+        fields =['id', 'coffee_name', 'coffee_type_id', 'roast_level', 'total_weight', 'total_value', 'history', 'secondary_weight']
 
     def get_history(self, obj):
         logs = RoastingLog.objects.filter(coffee_type=obj.coffee_type, roast_level=obj.roast_level).order_by('-date')
@@ -124,7 +124,7 @@ class FlavorTypeSerializer(serializers.ModelSerializer):
     batches = FlavorBatchSerializer(source='flavor_batches', many=True, read_only=True)
     class Meta:
         model = FlavorType
-        fields = ['id', 'name', 'total_weight', 'total_value', 'total_debt', 'batches', 'physical_balance']
+        fields =['id', 'name', 'total_weight', 'total_value', 'total_debt', 'batches', 'physical_balance', 'secondary_weight']
 
 class SalesPaymentSerializer(serializers.ModelSerializer):
     class Meta:
