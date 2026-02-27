@@ -11,7 +11,6 @@ ROAST_LEVELS = [
 class CoffeeType(models.Model):
     name = models.CharField(max_length=255)
     physical_balance = models.DecimalField(max_digits=10, decimal_places=3, default=0)
-    secondary_weight = models.DecimalField(max_digits=10, decimal_places=3, default=0)
     
     @property
     def total_weight(self):
@@ -65,7 +64,6 @@ class BlendedInventory(models.Model):
     total_weight = models.DecimalField(max_digits=10, decimal_places=3, default=0)
     total_value = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     physical_balance = models.DecimalField(max_digits=10, decimal_places=3, default=0)
-    secondary_weight = models.DecimalField(max_digits=10, decimal_places=3, default=0)
 
     @property
     def price_per_kg(self):
@@ -96,7 +94,6 @@ class RoastedInventory(models.Model):
     total_weight = models.DecimalField(max_digits=10, decimal_places=3, default=0)
     total_value = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     physical_balance = models.DecimalField(max_digits=10, decimal_places=3, default=0)
-    secondary_weight = models.DecimalField(max_digits=10, decimal_places=3, default=0)
 
     class Meta:
         unique_together = ('coffee_type', 'roast_level')
@@ -132,7 +129,6 @@ class ProductionIngredientUsage(models.Model):
 class FlavorType(models.Model):
     name = models.CharField(max_length=255)
     physical_balance = models.DecimalField(max_digits=10, decimal_places=3, default=0)
-    secondary_weight = models.DecimalField(max_digits=10, decimal_places=3, default=0)
 
     @property
     def total_weight(self):
