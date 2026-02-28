@@ -7,7 +7,8 @@ from .views import (
     settle_customer_payment, create_sale, customer_list, financial_dashboard,
         dashboard_summary, create_roast_recipe, RoastRecipeListView, roasted_item_detail,  
         add_initial_balance, customer_balance_report, sales_product_report, update_customer_opening,
-        full_system_backup, get_available_dates, CoffeeTypeDetailView, update_blend_recipe
+        full_system_backup, get_available_dates, CoffeeTypeDetailView, update_blend_recipe, check_month_status
+        , close_inventory_month
 
 )
 
@@ -42,8 +43,11 @@ urlpatterns = [
     path('reports/available-dates/', get_available_dates, name='available-dates'),
     path('customers/update-opening/', update_customer_opening, name='update-customer-opening'),
     path('system-backup/', full_system_backup, name='system-backup'),
+    path('reports/month-status/', check_month_status, name='check-month-status'),
+    path('reports/close-month/', close_inventory_month, name='close-inventory-month'),
+]
     
 
-]
+
 
 

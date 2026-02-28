@@ -145,6 +145,8 @@ const App = () => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [toast, setToast] = useState(null);
   const [formErrors, setFormErrors] = useState({});
+  const [pageSize, setPageSize] = useState(10);
+  const [currentPage, setCurrentPage] = useState(1);
 
   const [newBatch, setNewBatch] = useState({
     coffee_type: '',
@@ -177,6 +179,29 @@ const App = () => {
   const totalDebt = useMemo(() => types.reduce((sum, t) => sum + (parseFloat(t.total_debt) || 0), 0), [types]);
 
   const totalValue = useMemo(() => types.reduce((sum, t) => sum + (parseFloat(t.total_value) || 0), 0), [types]);
+
+  // Pagination over types
+  const totalTypes = types.length;
+  const totalPages =
+    pageSize === 'all'
+      ? 1
+      : Math.max(1, Math.ceil(totalTypes / (pageSize || 1)));
+  const startIndex =
+    pageSize === 'all'
+      ? 0
+      : (currentPage - 1) * (pageSize || 1);
+  const endIndex =
+    pageSize === 'all'
+      ? totalTypes
+      : Math.min(startIndex + (pageSize || 1), totalTypes);
+  const paginatedTypes =
+    pageSize === 'all' ? types : types.slice(startIndex, endIndex);
+
+  // Reset page when data or page size changes
+  useEffect(() => {
+    setCurrentPage(1);
+    setExpandedRows({});
+  }, [pageSize, totalTypes]);
 
   const showToast = (message, type = 'success') => {
     setToast({ message, type });
@@ -466,7 +491,7 @@ const handleUpdateType = async () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-200 text-center">
-                  {types.map((type) => (
+                  {paginatedTypes.map((type) => (
                     <React.Fragment key={type.id}>
                       <tr className="hover:bg-gray-50 transition-colors duration-200">
                         <td className="px-6 py-5 font-bold text-[#3E2723]">{type.name}</td>
@@ -673,6 +698,63 @@ const handleUpdateType = async () => {
             </div>
           )}
         </div>
+
+        {/* Pagination footer for types */}
+        {types.length > 0 && (
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 sm:p-6 border border-t-0 border-gray-300 bg-gray-50/80 rounded-b-2xl">
+            <div className="flex items-center gap-4 flex-wrap">
+              <span className="text-sm text-gray-600 font-medium">
+                {lang === 'ar' ? 'عرض' : 'Show'}
+                <select
+                  value={pageSize}
+                  onChange={(e) =>
+                    setPageSize(
+                      e.target.value === 'all' ? 'all' : Number(e.target.value)
+                    )
+                  }
+                  className="mx-2 px-3 py-1.5 border border-gray-300 rounded-lg bg-white font-bold text-[#3E2723] outline-none focus:ring-2 focus:ring-[#556B2F]"
+                >
+                  <option value={5}>5</option>
+                  <option value={10}>10</option>
+                  <option value={25}>25</option>
+                  <option value={50}>50</option>
+                  <option value="all">{lang === 'ar' ? 'الكل' : 'All'}</option>
+                </select>
+                {lang === 'ar' ? 'في الصفحة' : 'per page'}
+              </span>
+              <span className="text-sm text-gray-600">
+                {lang === 'ar' ? 'عرض' : 'Showing'}{' '}
+                {totalTypes === 0 ? 0 : startIndex + 1}-
+                {Math.min(endIndex, totalTypes)} {lang === 'ar' ? 'من' : 'of'}{' '}
+                {totalTypes}
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-bold text-[#3E2723]">
+                {lang === 'ar' ? 'صفحة' : 'Page'} {currentPage}{' '}
+                {lang === 'ar' ? 'من' : 'of'} {totalPages}
+              </span>
+              <div className="flex gap-1">
+                <button
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  disabled={currentPage <= 1}
+                  className="px-3 py-2 rounded-lg bg-white border-2 border-gray-200 font-bold text-gray-700 hover:bg-[#556B2F] hover:text-white hover:border-[#556B2F] transition-all disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-white disabled:hover:text-gray-700"
+                >
+                  <i className="fas fa-chevron-left" />
+                </button>
+                <button
+                  onClick={() =>
+                    setCurrentPage((p) => Math.min(totalPages, p + 1))
+                  }
+                  disabled={currentPage >= totalPages}
+                  className="px-3 py-2 rounded-lg bg-white border-2 border-gray-200 font-bold text-gray-700 hover:bg-[#556B2F] hover:text-white hover:border-[#556B2F] transition-all disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-white disabled:hover:text-gray-700"
+                >
+                  <i className="fas fa-chevron-right" />
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* MODAL 1: ADD TYPE */}

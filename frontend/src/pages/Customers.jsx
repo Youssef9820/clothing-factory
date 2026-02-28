@@ -13,6 +13,8 @@ const Customers = ({ lang }) => {
   const [sortBy, setSortBy] = useState('name-asc');
   const [errors, setErrors] = useState({});
   const [selectedCustomer, setSelectedCustomer] = useState(null);
+  const [pageSize, setPageSize] = useState(10);
+  const [currentPage, setCurrentPage] = useState(1);
 
   useEffect(() => { fetchCustomers(); }, []);
 
@@ -109,6 +111,24 @@ const Customers = ({ lang }) => {
         default: return 0;
       }
     });
+
+  // Pagination
+  const totalFiltered = filteredCustomers.length;
+  const effectivePageSize = pageSize === 'all' ? totalFiltered : Math.min(pageSize, totalFiltered) || 1;
+  const totalPages = pageSize === 'all' ? 1 : Math.ceil(totalFiltered / pageSize) || 1;
+  const startIndex = (currentPage - 1) * (pageSize === 'all' ? totalFiltered : pageSize);
+  const endIndex = pageSize === 'all' ? totalFiltered : Math.min(startIndex + pageSize, totalFiltered);
+  const paginatedCustomers = filteredCustomers.slice(startIndex, endIndex);
+
+  // Reset to page 1 when filters change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, sortBy, pageSize]);
+
+  // Clear expanded customer when changing pages
+  useEffect(() => {
+    setSelectedCustomer(null);
+  }, [currentPage]);
 
   // Statistics
   const stats = {
@@ -397,128 +417,169 @@ const Customers = ({ lang }) => {
                   </td>
                 </tr>
               ) : (
-                filteredCustomers.map((customer, idx) => (
-                  <tr 
-                    key={customer.id} 
-                    className="hover:bg-gray-50 transition-all cursor-pointer"
-                    onClick={() => setSelectedCustomer(selectedCustomer === customer.id ? null : customer.id)}
-                  >
-                    <td className="p-5">
-                      <div className="flex items-center gap-3">
-                        <div className="bg-gradient-to-br from-[#556B2F] to-green-600 text-white w-12 h-12 rounded-full flex items-center justify-center font-black text-lg">
-                          {customer.name.charAt(0).toUpperCase()}
+                paginatedCustomers.map((customer) => (
+                  <React.Fragment key={customer.id}>
+                    <tr 
+                      className={`hover:bg-gray-50 transition-all cursor-pointer ${selectedCustomer === customer.id ? 'bg-blue-50/50' : ''}`}
+                      onClick={() => setSelectedCustomer(selectedCustomer === customer.id ? null : customer.id)}
+                    >
+                      <td className="p-5">
+                        <div className="flex items-center gap-3">
+                          <div className="bg-gradient-to-br from-[#556B2F] to-green-600 text-white w-12 h-12 rounded-full flex items-center justify-center font-black text-lg">
+                            {customer.name.charAt(0).toUpperCase()}
+                          </div>
+                          <div>
+                            <p className="font-black text-[#3E2723] text-lg">{customer.name}</p>
+                            <p className="text-xs text-gray-500">
+                              {lang === 'ar' ? 'عميل رقم' : 'Customer'} #{customer.id}
+                            </p>
+                          </div>
                         </div>
-                        <div>
-                          <p className="font-black text-[#3E2723] text-lg">{customer.name}</p>
-                          <p className="text-xs text-gray-500">
-                            {lang === 'ar' ? 'عميل رقم' : 'Customer'} #{customer.id}
-                          </p>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="p-5">
-                      {customer.phone ? (
-                        <div className="flex items-center gap-2 text-gray-600">
-                          <i className="fas fa-phone-alt text-[#556B2F]"></i>
-                          <span className="font-medium">{customer.phone}</span>
-                        </div>
-                      ) : (
-                        <span className="text-gray-400 italic text-sm">
-                          {lang === 'ar' ? 'غير متوفر' : 'Not provided'}
+                      </td>
+                      <td className="p-5">
+                        {customer.phone ? (
+                          <div className="flex items-center gap-2 text-gray-600">
+                            <i className="fas fa-phone-alt text-[#556B2F]"></i>
+                            <span className="font-medium">{customer.phone}</span>
+                          </div>
+                        ) : (
+                          <span className="text-gray-400 italic text-sm">
+                            {lang === 'ar' ? 'غير متوفر' : 'Not provided'}
+                          </span>
+                        )}
+                      </td>
+                      <td className="p-5 text-center">
+                        <span className="bg-blue-100 text-blue-700 px-4 py-2 rounded-full font-bold text-sm">
+                          {customer.orders?.length || 0}
                         </span>
-                      )}
-                    </td>
-                    <td className="p-5 text-center">
-                      <span className="bg-blue-100 text-blue-700 px-4 py-2 rounded-full font-bold text-sm">
-                        {customer.orders?.length || 0}
-                      </span>
-                    </td>
-                    <td className="p-5 text-right">
-                      <div className={`inline-flex items-center gap-2 px-4 py-2 rounded-full font-black text-lg ${
-                        parseFloat(customer.balance) > 0 
-                          ? 'bg-red-100 text-red-700 border-2 border-red-200' 
-                          : 'bg-green-100 text-green-700 border-2 border-green-200'
-                      }`}>
-                        {parseFloat(customer.balance) > 0 && <i className="fas fa-exclamation-triangle text-sm"></i>}
-                        {parseFloat(customer.balance) === 0 && <i className="fas fa-check-circle text-sm"></i>}
-                        {parseFloat(customer.balance).toFixed(2)} 
-                        <span className="text-xs font-medium">EGP</span>
-                      </div>
-                    </td>
-                    <td className="p-5 text-center">
-                      <button 
-                        className="bg-gradient-to-r from-gray-100 to-gray-200 hover:from-[#3E2723] hover:to-[#556B2F] hover:text-white px-6 py-2 rounded-xl font-bold transition-all duration-300 text-sm transform hover:scale-105 shadow-md"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setSelectedCustomer(selectedCustomer === customer.id ? null : customer.id);
-                        }}
-                      >
-                        <i className={`fas ${selectedCustomer === customer.id ? 'fa-chevron-up' : 'fa-chevron-down'} mr-2`}></i>
-                        {selectedCustomer === customer.id 
-                          ? (lang === 'ar' ? 'إخفاء' : 'Hide') 
-                          : (lang === 'ar' ? 'عرض' : 'View')}
-                      </button>
-                    </td>
-                  </tr>
+                      </td>
+                      <td className="p-5 text-right">
+                        <div className={`inline-flex items-center gap-2 px-4 py-2 rounded-full font-black text-lg ${
+                          parseFloat(customer.balance) > 0 
+                            ? 'bg-red-100 text-red-700 border-2 border-red-200' 
+                            : 'bg-green-100 text-green-700 border-2 border-green-200'
+                        }`}>
+                          {parseFloat(customer.balance) > 0 && <i className="fas fa-exclamation-triangle text-sm"></i>}
+                          {parseFloat(customer.balance) === 0 && <i className="fas fa-check-circle text-sm"></i>}
+                          {parseFloat(customer.balance).toFixed(2)} 
+                          <span className="text-xs font-medium">EGP</span>
+                        </div>
+                      </td>
+                      <td className="p-5 text-center">
+                        <button 
+                          className="bg-gradient-to-r from-gray-100 to-gray-200 hover:from-[#3E2723] hover:to-[#556B2F] hover:text-white px-6 py-2 rounded-xl font-bold transition-all duration-300 text-sm transform hover:scale-105 shadow-md"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedCustomer(selectedCustomer === customer.id ? null : customer.id);
+                          }}
+                        >
+                          <i className={`fas ${selectedCustomer === customer.id ? 'fa-chevron-up' : 'fa-chevron-down'} mr-2`}></i>
+                          {selectedCustomer === customer.id 
+                            ? (lang === 'ar' ? 'إخفاء' : 'Hide') 
+                            : (lang === 'ar' ? 'عرض' : 'View')}
+                        </button>
+                      </td>
+                    </tr>
+                    {/* Expanded details - inline dropdown below the row */}
+                    {selectedCustomer === customer.id && (
+                      <tr className="bg-gradient-to-br from-gray-50 to-blue-50/30">
+                        <td colSpan="5" className="p-6 border-t-0 border-b-2 border-gray-200">
+                          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 animate-fade-in">
+                            <div className="bg-white p-6 rounded-2xl shadow-lg border-2 border-gray-200">
+                              <h4 className="font-black text-lg text-[#3E2723] mb-4 flex items-center gap-2">
+                                <i className="fas fa-info-circle text-[#556B2F]"></i>
+                                {lang === 'ar' ? 'معلومات العميل' : 'Customer Information'}
+                              </h4>
+                              <div className="space-y-3">
+                                <div className="flex justify-between items-center p-3 bg-gray-50 rounded-xl">
+                                  <span className="text-sm text-gray-600">{lang === 'ar' ? 'إجمالي الطلبات:' : 'Total Orders:'}</span>
+                                  <span className="font-black text-[#3E2723]">{customer.orders?.length || 0}</span>
+                                </div>
+                                <div className="flex justify-between items-center p-3 bg-gray-50 rounded-xl">
+                                  <span className="text-sm text-gray-600">{lang === 'ar' ? 'المديونية الحالية:' : 'Current Debt:'}</span>
+                                  <span className={`font-black ${parseFloat(customer.balance) > 0 ? 'text-red-600' : 'text-green-600'}`}>
+                                    {parseFloat(customer.balance).toFixed(2)} EGP
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+                            <div className="bg-white p-6 rounded-2xl shadow-lg border-2 border-gray-200">
+                              <h4 className="font-black text-lg text-[#3E2723] mb-4 flex items-center gap-2">
+                                <i className="fas fa-history text-[#556B2F]"></i>
+                                {lang === 'ar' ? 'آخر الطلبات' : 'Recent Orders'}
+                              </h4>
+                              {customer.orders && customer.orders.length > 0 ? (
+                                <div className="space-y-2 max-h-40 overflow-y-auto">
+                                  {customer.orders.slice(0, 5).map((order, idx) => (
+                                    <div key={idx} className="flex justify-between items-center p-3 bg-gray-50 rounded-xl hover:bg-gray-100 transition-colors">
+                                      <span className="text-sm font-bold text-gray-700">
+                                        {order.date} - {order.coffee_name}
+                                      </span>
+                                      <span className="font-black text-[#556B2F]">{parseFloat(order.total_amount).toFixed(2)} EGP</span>
+                                    </div>
+                                  ))}
+                                </div>
+                              ) : (
+                                <p className="text-gray-400 text-center py-8">
+                                  {lang === 'ar' ? 'لا توجد طلبات بعد' : 'No orders yet'}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                  </React.Fragment>
                 ))
               )}
             </tbody>
           </table>
         </div>
 
-        {/* Expanded Customer Details */}
-        {selectedCustomer && filteredCustomers.find(c => c.id === selectedCustomer) && (
-          <div className="bg-gradient-to-br from-gray-50 to-blue-50/30 p-8 border-t-2 border-gray-200">
-            {(() => {
-              const customer = filteredCustomers.find(c => c.id === selectedCustomer);
-              return (
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                  {/* Customer Info */}
-                  <div className="bg-white p-6 rounded-3xl shadow-lg border-2 border-gray-200">
-                    <h4 className="font-black text-lg text-[#3E2723] mb-4 flex items-center gap-2">
-                      <i className="fas fa-info-circle text-[#556B2F]"></i>
-                      {lang === 'ar' ? 'معلومات العميل' : 'Customer Information'}
-                    </h4>
-                    <div className="space-y-3">
-                      <div className="flex justify-between items-center p-3 bg-gray-50 rounded-xl">
-                        <span className="text-sm text-gray-600">{lang === 'ar' ? 'إجمالي الطلبات:' : 'Total Orders:'}</span>
-                        <span className="font-black text-[#3E2723]">{customer.orders?.length || 0}</span>
-                      </div>
-                      <div className="flex justify-between items-center p-3 bg-gray-50 rounded-xl">
-                        <span className="text-sm text-gray-600">{lang === 'ar' ? 'المديونية الحالية:' : 'Current Debt:'}</span>
-                        <span className={`font-black ${parseFloat(customer.balance) > 0 ? 'text-red-600' : 'text-green-600'}`}>
-                          {parseFloat(customer.balance).toFixed(2)} EGP
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Recent Orders */}
-                  <div className="bg-white p-6 rounded-3xl shadow-lg border-2 border-gray-200">
-                    <h4 className="font-black text-lg text-[#3E2723] mb-4 flex items-center gap-2">
-                      <i className="fas fa-history text-[#556B2F]"></i>
-                      {lang === 'ar' ? 'آخر الطلبات' : 'Recent Orders'}
-                    </h4>
-                    {customer.orders && customer.orders.length > 0 ? (
-                      <div className="space-y-2 max-h-40 overflow-y-auto">
-                        {customer.orders.slice(0, 5).map((order, idx) => (
-                          <div key={idx} className="flex justify-between items-center p-3 bg-gray-50 rounded-xl hover:bg-gray-100 transition-colors">
-                            <span className="text-sm font-bold text-gray-700">
-                              {order.date} - {order.coffee_name}
-                            </span>
-                            <span className="font-black text-[#556B2F]">{parseFloat(order.total_amount).toFixed(2)} EGP</span>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <p className="text-gray-400 text-center py-8">
-                        {lang === 'ar' ? 'لا توجد طلبات بعد' : 'No orders yet'}
-                      </p>
-                    )}
-                  </div>
-                </div>
-              );
-            })()}
+        {/* Pagination */}
+        {filteredCustomers.length > 0 && (
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 sm:p-6 border-t-2 border-gray-100 bg-gray-50/50">
+            <div className="flex items-center gap-4 flex-wrap">
+              <span className="text-sm text-gray-600 font-medium">
+                {lang === 'ar' ? 'عرض' : 'Show'}
+                <select
+                  value={pageSize}
+                  onChange={(e) => setPageSize(e.target.value === 'all' ? 'all' : Number(e.target.value))}
+                  className="mx-2 px-3 py-1.5 border border-gray-300 rounded-lg bg-white font-bold text-[#3E2723] outline-none focus:ring-2 focus:ring-[#556B2F]"
+                >
+                  <option value={5}>5</option>
+                  <option value={10}>10</option>
+                  <option value={25}>25</option>
+                  <option value={50}>50</option>
+                  <option value="all">{lang === 'ar' ? 'الكل' : 'All'}</option>
+                </select>
+                {lang === 'ar' ? 'في الصفحة' : 'per page'}
+              </span>
+              <span className="text-sm text-gray-600">
+                {lang === 'ar' ? 'عرض' : 'Showing'} {startIndex + 1}-{Math.min(endIndex, totalFiltered)} {lang === 'ar' ? 'من' : 'of'} {totalFiltered}
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-bold text-[#3E2723]">
+                {lang === 'ar' ? 'صفحة' : 'Page'} {currentPage} {lang === 'ar' ? 'من' : 'of'} {totalPages}
+              </span>
+              <div className="flex gap-1">
+                <button
+                  onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                  disabled={currentPage <= 1}
+                  className="px-3 py-2 rounded-lg bg-white border-2 border-gray-200 font-bold text-gray-700 hover:bg-[#556B2F] hover:text-white hover:border-[#556B2F] transition-all disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-white disabled:hover:text-gray-700"
+                >
+                  <i className="fas fa-chevron-left"></i>
+                </button>
+                <button
+                  onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                  disabled={currentPage >= totalPages}
+                  className="px-3 py-2 rounded-lg bg-white border-2 border-gray-200 font-bold text-gray-700 hover:bg-[#556B2F] hover:text-white hover:border-[#556B2F] transition-all disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-white disabled:hover:text-gray-700"
+                >
+                  <i className="fas fa-chevron-right"></i>
+                </button>
+              </div>
+            </div>
           </div>
         )}
       </div>
@@ -536,6 +597,13 @@ const Customers = ({ lang }) => {
         }
         .animate-slide-in {
           animation: slide-in 0.3s ease-out;
+        }
+        @keyframes fade-in {
+          from { opacity: 0; }
+          to { opacity: 1; }
+        }
+        .animate-fade-in {
+          animation: fade-in 0.2s ease-out;
         }
       `}</style>
     </div>

@@ -513,124 +513,260 @@ def customer_list(request):
             return Response(serializer.data, status=201)
         return Response(serializer.errors, status=400)
 
-
-
 @api_view(['GET'])
 def inventory_costs_report(request):
-    inv_type = request.query_params.get('type', 'green')
-    report_data = []
+    import datetime
+    import calendar
+    from .models import MonthCloseRecord, InventorySnapshot
 
-    if inv_type == 'green':
-        items = CoffeeType.objects.all()
-    elif inv_type == 'blended':
-        items = BlendedInventory.objects.all()
-    elif inv_type in ['light', 'medium', 'dark', 'specialty']:
-        items = RoastedInventory.objects.filter(roast_level=inv_type)
-    else:
-        items = FlavorType.objects.all()
+    today = datetime.date.today()
+    month_str = request.query_params.get('month')
+    year_str = request.query_params.get('year')
+    
+    # Get requested month/year
+    month = int(month_str) if month_str else today.month
+    year = int(year_str) if year_str else today.year
 
-    for item in items:
-        opening_qty = 0
-        opening_c = 0
-        added_qty = 0
-        added_c = 0
-        
-        t_prod_usage = 0
-        t_sales_usage = 0
-        
+    # =========================================================================
+    # PHASE 1: THE "GENESIS" STATE (FEBRUARY 2026 OR EARLIER)
+    # This runs the exact live data calculations for your base month.
+    # =========================================================================
+    if year < 2026 or (year == 2026 and month <= 2):
+        inv_type = request.query_params.get('type', 'green')
+        report_data = []
+
         if inv_type == 'green':
-            name = item.name
-            
-            op_batches = item.batches.filter(is_opening_stock=True)
-            opening_qty = sum(b.weight_kg for b in op_batches) + sum(u.weight_used for b in op_batches for u in b.roastingredientusage_set.all()) + sum(u.weight_used for b in op_batches for u in b.sales_usages.all())
-            opening_c = sum(b.total_cost for b in op_batches)
-
-            pur_batches = item.batches.filter(is_opening_stock=False)
-            added_qty = sum(b.weight_kg for b in pur_batches) + sum(u.weight_used for b in pur_batches for u in b.roastingredientusage_set.all()) + sum(u.weight_used for b in pur_batches for u in b.sales_usages.all())
-            added_c = sum(b.total_cost for b in pur_batches)
-
-            for b in item.batches.all():
-                t_prod_usage += sum(u.weight_used for u in b.roastingredientusage_set.all())
-                t_sales_usage += sum(u.weight_used for u in b.sales_usages.all())
-
-        elif inv_type == 'flavor':
-            name = item.name
-            
-            op_batches = item.flavor_batches.filter(is_opening_stock=True)
-            current_op_weight = sum(b.weight_kg for b in op_batches)
-            opening_qty = current_op_weight
-            opening_c = sum(b.total_cost for b in op_batches)
-
-            pur_batches = item.flavor_batches.filter(is_opening_stock=False)
-            added_qty = sum(b.weight_kg for b in pur_batches)
-            added_c = sum(b.total_cost for b in pur_batches)
-
-            t_prod_usage = sum(u.weight_used for u in ProductionFlavorUsage.objects.filter(flavor_batch__flavor_type=item))
-            t_sales_usage = 0
-            book_bal = item.total_weight
-            total_usage = t_prod_usage + t_sales_usage
-            total_input = book_bal + total_usage
-
+            items = CoffeeType.objects.all()
         elif inv_type == 'blended':
-            name = item.blend.name
-            t_prod_usage = 0
-            t_sales_usage = sum(o.weight_kg for o in SalesOrder.objects.filter(product_type='blended', blend=item.blend))
-            
-            added_qty = sum(log.weight_produced for log in item.blend.production_runs.all())
-            added_c = sum(log.total_cost for log in item.blend.production_runs.all())
-            
-            book_bal = item.total_weight
-            opening_qty = (book_bal + t_sales_usage) - added_qty
-            opening_c = 0 
-
+            items = BlendedInventory.objects.all()
         elif inv_type in ['light', 'medium', 'dark', 'specialty']:
-            name = f"{item.coffee_type.name}"
-            t_prod_usage = sum(u.weight_used for u in item.productioningredientusage_set.all())
-            t_sales_usage = sum(u.weight_used for u in item.salesorderroastedusage_set.all())
-            
-            logs = RoastingLog.objects.filter(coffee_type=item.coffee_type, roast_level=item.roast_level)
-            added_qty = sum(l.output_weight for l in logs)
-            added_c = 0 
-            
-            book_bal = item.total_weight
-            opening_qty = (book_bal + t_prod_usage + t_sales_usage) - added_qty
-            opening_c = 0
+            items = RoastedInventory.objects.filter(roast_level=inv_type)
+        else:
+            items = FlavorType.objects.all()
 
-        usage_total = t_prod_usage + t_sales_usage
-        
-        report_data.append({
-            'id': item.id,
-            'name': name,
-            'opening_stock': opening_qty,
-            'opening_cost': opening_c,
-            'added_qty': added_qty,  
-            'added_cost': added_c,    
-            'usage_qty': usage_total,
-            'prod_usage': t_prod_usage,    
-            'sales_usage': t_sales_usage,  
-            'book_balance': item.total_weight,
-            'physical_balance': item.physical_balance,
-            'ending_cost': item.total_value,
-        })
-    return Response(report_data)
+        for item in items:
+            opening_qty = 0
+            opening_c = 0
+            added_qty = 0
+            added_c = 0
+            t_prod_usage = 0
+            t_sales_usage = 0
+            
+            if inv_type == 'green':
+                name = item.name
+                op_batches = item.batches.filter(is_opening_stock=True)
+                opening_qty = sum(b.weight_kg for b in op_batches) + sum(u.weight_used for b in op_batches for u in b.roastingredientusage_set.all()) + sum(u.weight_used for b in op_batches for u in b.sales_usages.all())
+                opening_c = sum(b.total_cost for b in op_batches)
+
+                pur_batches = item.batches.filter(is_opening_stock=False)
+                added_qty = sum(b.weight_kg for b in pur_batches) + sum(u.weight_used for b in pur_batches for u in b.roastingredientusage_set.all()) + sum(u.weight_used for b in pur_batches for u in b.sales_usages.all())
+                added_c = sum(b.total_cost for b in pur_batches)
+
+                for b in item.batches.all():
+                    t_prod_usage += sum(u.weight_used for u in b.roastingredientusage_set.all())
+                    t_sales_usage += sum(u.weight_used for u in b.sales_usages.all())
+
+            elif inv_type == 'flavor':
+                name = item.name
+                op_batches = item.flavor_batches.filter(is_opening_stock=True)
+                current_op_weight = sum(b.weight_kg for b in op_batches)
+                opening_qty = current_op_weight
+                opening_c = sum(b.total_cost for b in op_batches)
+
+                pur_batches = item.flavor_batches.filter(is_opening_stock=False)
+                added_qty = sum(b.weight_kg for b in pur_batches)
+                added_c = sum(b.total_cost for b in pur_batches)
+
+                t_prod_usage = sum(u.weight_used for u in ProductionFlavorUsage.objects.filter(flavor_batch__flavor_type=item))
+                t_sales_usage = 0
+
+            elif inv_type == 'blended':
+                name = item.blend.name
+                t_prod_usage = 0
+                t_sales_usage = sum(o.weight_kg for o in SalesOrder.objects.filter(product_type='blended', blend=item.blend))
+                added_qty = sum(log.weight_produced for log in item.blend.production_runs.all())
+                added_c = sum(log.total_cost for log in item.blend.production_runs.all())
+                opening_qty = (item.total_weight + t_sales_usage) - added_qty
+                opening_c = 0 
+
+            elif inv_type in ['light', 'medium', 'dark', 'specialty']:
+                name = f"{item.coffee_type.name}"
+                t_prod_usage = sum(u.weight_used for u in item.productioningredientusage_set.all())
+                t_sales_usage = sum(u.weight_used for u in item.salesorderroastedusage_set.all())
+                logs = RoastingLog.objects.filter(coffee_type=item.coffee_type, roast_level=item.roast_level)
+                added_qty = sum(l.output_weight for l in logs)
+                added_c = 0 
+                opening_qty = (item.total_weight + t_prod_usage + t_sales_usage) - added_qty
+                opening_c = 0
+
+            usage_total = t_prod_usage + t_sales_usage
+            
+            report_data.append({
+                'id': item.id,
+                'name': name,
+                'opening_stock': opening_qty,
+                'opening_cost': opening_c,
+                'added_qty': added_qty,  
+                'added_cost': added_c,    
+                'usage_qty': usage_total,
+                'prod_usage': t_prod_usage,    
+                'sales_usage': t_sales_usage,  
+                'book_balance': item.total_weight,
+                'physical_balance': item.physical_balance,
+                'ending_cost': item.total_value,
+            })
+        return Response(report_data)
+
+    # =========================================================================
+    # PHASE 2: NEW SYSTEM (MARCH 2026 AND BEYOND)
+    # Strictly isolated by date. Empty until last month's snapshot is saved.
+    # =========================================================================
+    else:
+        start_date = datetime.date(year, month, 1)
+        last_day = calendar.monthrange(year, month)[1]
+        end_date = datetime.date(year, month, last_day)
+
+        if month == 1:
+            prev_month, prev_year = 12, year - 1
+        else:
+            prev_month, prev_year = month - 1, year
+
+        inv_type = request.query_params.get('type', 'green')
+        report_data = []
+
+        if inv_type == 'green':
+            items = CoffeeType.objects.all()
+            actual_item_type = 'green'
+        elif inv_type == 'blended':
+            items = BlendedInventory.objects.all()
+            actual_item_type = 'blended'
+        elif inv_type in ['light', 'medium', 'dark', 'specialty']:
+            items = RoastedInventory.objects.filter(roast_level=inv_type)
+            actual_item_type = 'roasted'
+        else:
+            items = FlavorType.objects.all()
+            actual_item_type = 'flavor'
+
+        for item in items:
+            prev_snap = InventorySnapshot.objects.filter(close_record__month=prev_month, close_record__year=prev_year, item_type=actual_item_type, item_id=item.id).first()
+            curr_snap = InventorySnapshot.objects.filter(close_record__month=month, close_record__year=year, item_type=actual_item_type, item_id=item.id).first()
+
+            if prev_snap:
+                opening_qty = prev_snap.physical_balance
+                opening_c = prev_snap.total_value
+            else:
+                opening_qty = decimal.Decimal(0)
+                opening_c = decimal.Decimal(0)
+
+            added_qty = decimal.Decimal(0)
+            added_c = decimal.Decimal(0)
+            t_prod_usage = decimal.Decimal(0)
+            t_sales_usage = decimal.Decimal(0)
+
+            if actual_item_type == 'green':
+                name = item.name
+                pur_batches = item.batches.filter(date__gte=start_date, date__lte=end_date)
+                added_qty = sum(b.weight_kg for b in pur_batches) + sum(u.weight_used for b in pur_batches for u in b.roastingredientusage_set.all()) + sum(u.weight_used for b in pur_batches for u in b.sales_usages.all())
+                added_c = sum(b.total_cost for b in pur_batches)
+                for b in item.batches.all():
+                    t_prod_usage += sum(u.weight_used for u in b.roastingredientusage_set.filter(roasting_log__date__gte=start_date, roasting_log__date__lte=end_date))
+                    t_sales_usage += sum(u.weight_used for u in b.sales_usages.filter(sales_order__date__gte=start_date, sales_order__date__lte=end_date))
+
+            elif actual_item_type == 'flavor':
+                name = item.name
+                pur_batches = item.flavor_batches.filter(date__gte=start_date, date__lte=end_date)
+                added_qty = sum(b.weight_kg for b in pur_batches)
+                added_c = sum(b.total_cost for b in pur_batches)
+                t_prod_usage = sum(u.weight_used for u in ProductionFlavorUsage.objects.filter(flavor_batch__flavor_type=item, production_log__date__gte=start_date, production_log__date__lte=end_date))
+                t_sales_usage = sum(u.weight_used for u in SalesOrderFlavorUsage.objects.filter(flavor_type=item, sales_order__date__gte=start_date, sales_order__date__lte=end_date))
+
+            elif actual_item_type == 'blended':
+                name = item.blend.name
+                runs = item.blend.production_runs.filter(date__gte=start_date, date__lte=end_date)
+                added_qty = sum(r.weight_produced for r in runs)
+                added_c = sum(r.total_cost for r in runs)
+                t_sales_usage = sum(u.weight_used for u in SalesOrderBlendedUsage.objects.filter(blended_inventory=item, sales_order__date__gte=start_date, sales_order__date__lte=end_date))
+
+            elif actual_item_type == 'roasted':
+                name = f"{item.coffee_type.name}"
+                logs = RoastingLog.objects.filter(coffee_type=item.coffee_type, roast_level=item.roast_level, date__gte=start_date, date__lte=end_date)
+                added_qty = sum(l.output_weight for l in logs)
+                t_prod_usage = sum(u.weight_used for u in item.productioningredientusage_set.filter(production_log__date__gte=start_date, production_log__date__lte=end_date))
+                t_sales_usage = sum(u.weight_used for u in item.salesorderroastedusage_set.filter(sales_order__date__gte=start_date, sales_order__date__lte=end_date))
+
+            usage_total = t_prod_usage + t_sales_usage
+            book_bal = opening_qty + added_qty - usage_total
+            
+            if curr_snap:
+                physical_balance = curr_snap.physical_balance
+                ending_cost = curr_snap.total_value
+            else:
+                physical_balance = ''
+                if book_bal > 0 and (opening_qty + added_qty) > 0:
+                    avg_unit_cost = (opening_c + added_c) / (opening_qty + added_qty)
+                    ending_cost = book_bal * avg_unit_cost
+                else:
+                    ending_cost = decimal.Decimal(0)
+
+            report_data.append({
+                'id': item.id,
+                'name': name,
+                'opening_stock': opening_qty,
+                'opening_cost': opening_c,
+                'added_qty': added_qty,
+                'added_cost': added_c,
+                'usage_qty': usage_total,
+                'prod_usage': t_prod_usage,
+                'sales_usage': t_sales_usage,
+                'book_balance': book_bal,
+                'physical_balance': physical_balance,
+                'ending_cost': ending_cost,
+            })
+
+        return Response(report_data)
+
 
 @api_view(['POST'])
 def update_physical_balance(request):
     item_id = request.data.get('id')
     inv_type = request.data.get('type', 'green')
-    new_balance = request.data.get('physical_balance')
+    new_balance = decimal.Decimal(request.data.get('physical_balance', 0))
     
+    # Time Machine Dates
+    month = request.data.get('month')
+    year = request.data.get('year')
+    
+    # 1. Update Global Object
     if inv_type == 'green':
         obj = CoffeeType.objects.get(id=item_id)
+        snap_type = 'green'
     elif inv_type == 'blended':
         obj = BlendedInventory.objects.get(id=item_id)
+        snap_type = 'blended'
     elif inv_type in ['light', 'medium', 'dark', 'specialty']:
         obj = RoastedInventory.objects.get(id=item_id)
+        snap_type = 'roasted'
     else:
         obj = FlavorType.objects.get(id=item_id)
+        snap_type = 'flavor'
         
     obj.physical_balance = new_balance
     obj.save()
+
+    # 2. Save Monthly Snapshot (So next month starts with this number)
+    if month and year:
+        close_record, _ = MonthCloseRecord.objects.get_or_create(month=int(month), year=int(year))
+        snap, created = InventorySnapshot.objects.get_or_create(
+            close_record=close_record,
+            item_type=snap_type,
+            item_id=item_id,
+            defaults={'physical_balance': new_balance, 'total_value': obj.total_value}
+        )
+        if not created:
+            snap.physical_balance = new_balance
+            snap.total_value = obj.total_value
+            snap.save()
+
     return Response({'status': 'success'})
 
 @api_view(['GET'])
@@ -1090,6 +1226,65 @@ def add_initial_balance(request):
         return Response({"error": "Invalid Type"}, status=400)
 
     return Response({'status': 'success', 'message': msg})
+
+# --- MONTH-END CLOSING ---
+
+from .models import MonthCloseRecord, InventorySnapshot
+
+@api_view(['GET'])
+def check_month_status(request):
+    """Returns whether a specific month/year is closed and locked."""
+    month = int(request.query_params.get('month'))
+    year = int(request.query_params.get('year'))
+    is_closed = MonthCloseRecord.objects.filter(month=month, year=year).exists()
+    return Response({'is_closed': is_closed})
+
+
+@api_view(['POST'])
+@transaction.atomic
+def close_inventory_month(request):
+    """Takes a frozen snapshot of the current physical balances and locks the month."""
+    month = int(request.data.get('month'))
+    year = int(request.data.get('year'))
+
+    # 1. Check if already closed
+    if MonthCloseRecord.objects.filter(month=month, year=year).exists():
+        return Response({'error': 'This month is already closed and locked.'}, status=400)
+
+    # 2. Create the Lock Record
+    close_record = MonthCloseRecord.objects.create(month=month, year=year)
+
+    # 3. Take Snapshots of ALL inventory types
+    # Green Coffee
+    for item in CoffeeType.objects.all():
+        InventorySnapshot.objects.create(
+            close_record=close_record, item_type='green', item_id=item.id,
+            physical_balance=item.physical_balance, total_value=item.total_value
+        )
+    
+    # Roasted
+    for item in RoastedInventory.objects.all():
+        InventorySnapshot.objects.create(
+            close_record=close_record, item_type='roasted', item_id=item.id,
+            physical_balance=item.physical_balance, total_value=item.total_value
+        )
+
+    # Blended
+    for item in BlendedInventory.objects.all():
+        InventorySnapshot.objects.create(
+            close_record=close_record, item_type='blended', item_id=item.id,
+            physical_balance=item.physical_balance, total_value=item.total_value
+        )
+
+    # Flavor
+    for item in FlavorType.objects.all():
+        InventorySnapshot.objects.create(
+            close_record=close_record, item_type='flavor', item_id=item.id,
+            physical_balance=item.physical_balance, total_value=item.total_value
+        )
+
+    return Response({'status': 'success', 'message': f'Month {month}/{year} successfully closed and locked.'})
+
 
 # --- BACKUP VIEW ---
 

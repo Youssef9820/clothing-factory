@@ -76,8 +76,14 @@ const Costs = ({ lang }) => {
   const [toast, setToast] = useState(null);
   const [sortConfig, setSortConfig] = useState({ key: null, direction: 'asc' });
   const [confirmModal, setConfirmModal] = useState({ isOpen: false, itemId: null, value: null });
-const [searchQuery, setSearchQuery] = useState('');
-  const [groupBy, setGroupBy] = useState('category'); // Default to 'category' for total view
+  const [searchQuery, setSearchQuery] = useState('');
+  const [groupBy, setGroupBy] = useState('category');
+
+  // TIME MACHINE STATE
+  const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth() + 1);
+  const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
+  const [isMonthClosed, setIsMonthClosed] = useState(false);
+  const [closingMonth, setClosingMonth] = useState(false);
 
   const hideToast = useCallback(() => {
     setToast(null);
@@ -92,16 +98,21 @@ const fetchReport = useCallback(async () => {
       setLoading(true);
       setPhysicalBalances({}); // Reset edits on tab switch
       
+      // Check if this specific month is already closed
+      const statusRes = await api.get(`/api/products/reports/month-status/?month=${selectedMonth}&year=${selectedYear}`);
+      setIsMonthClosed(statusRes.data.is_closed);
+      
+      const queryParams = `?month=${selectedMonth}&year=${selectedYear}&type=`;
+
       if (activeSubTab === 'total') {
-        // Fetch ALL categories in parallel
         const [green, blended, light, medium, dark, specialty, flavor] = await Promise.all([
-          api.get('/api/products/reports/inventory-costs/?type=green'),
-          api.get('/api/products/reports/inventory-costs/?type=blended'),
-          api.get('/api/products/reports/inventory-costs/?type=light'),
-          api.get('/api/products/reports/inventory-costs/?type=medium'),
-          api.get('/api/products/reports/inventory-costs/?type=dark'),
-          api.get('/api/products/reports/inventory-costs/?type=specialty'),
-          api.get('/api/products/reports/inventory-costs/?type=flavor'),
+          api.get(`/api/products/reports/inventory-costs/${queryParams}green`),
+          api.get(`/api/products/reports/inventory-costs/${queryParams}blended`),
+          api.get(`/api/products/reports/inventory-costs/${queryParams}light`),
+          api.get(`/api/products/reports/inventory-costs/${queryParams}medium`),
+          api.get(`/api/products/reports/inventory-costs/${queryParams}dark`),
+          api.get(`/api/products/reports/inventory-costs/${queryParams}specialty`),
+          api.get(`/api/products/reports/inventory-costs/${queryParams}flavor`),
         ]);
 
         // Tag them with a 'category' field and unique composite key for grouping
@@ -115,9 +126,9 @@ const fetchReport = useCallback(async () => {
           ...flavor.data.map((i, idx) => ({...i, category: 'Flavors', uniqueKey: `flavor-${i.id}-${idx}`})),
         ];
         setReportData(combined);
-      } else {
+} else {
         // Normal single fetch
-        const response = await api.get(`/api/products/reports/inventory-costs/?type=${activeSubTab}`);
+        const response = await api.get(`/api/products/reports/inventory-costs/?month=${selectedMonth}&year=${selectedYear}&type=${activeSubTab}`);
         setReportData(response.data.map((i, idx) => ({...i, uniqueKey: `${activeSubTab}-${i.id}-${idx}`})));
       }
 } catch (error) {
@@ -125,11 +136,26 @@ const fetchReport = useCallback(async () => {
     } finally {
       setLoading(false);
     }
-  }, [activeSubTab, lang]); // Added lang as a dependency for the translation inside
+}, [activeSubTab, lang, selectedMonth, selectedYear]); // Fix: Now it updates when you change the date!
 
-  useEffect(() => {
+ useEffect(() => {
     fetchReport();
-  }, [fetchReport]); // Now safely depends on the memoized fetchReport
+  }, [fetchReport, selectedMonth, selectedYear]); 
+
+  const handleCloseMonth = async () => {
+    if (window.confirm(lang === 'ar' ? 'هل أنت متأكد من إغلاق هذا الشهر؟ لا يمكن التعديل بعد الإغلاق!' : 'Are you sure you want to close this month? This cannot be undone!')) {
+      try {
+        setClosingMonth(true);
+        await api.post('/api/products/reports/close-month/', { month: selectedMonth, year: selectedYear });
+        showToast(lang === 'ar' ? 'تم إغلاق الشهر بنجاح' : 'Month closed successfully', 'success');
+        fetchReport();
+      } catch (error) {
+        showToast(error.response?.data?.error || 'Failed to close month', 'error');
+      } finally {
+        setClosingMonth(false);
+      }
+    }
+  };
 
   const savePhysicalBalance = async (id, value, itemType) => {
     try {
@@ -140,8 +166,10 @@ const fetchReport = useCallback(async () => {
 
       await api.post('/api/products/reports/update-physical/', {
         id: id,
-        type: itemType || activeSubTab, // Use item's type if available (Total View), else current Tab
-        physical_balance: safeValue
+        type: itemType || activeSubTab,
+        physical_balance: safeValue,
+        month: selectedMonth,   // Pass current view month
+        year: selectedYear      // Pass current view year
       });
 
       await fetchReport();
@@ -206,7 +234,7 @@ const fetchReport = useCallback(async () => {
           bValue = parseFloat(bValue);
         }
 
-        if (aValue < bValue) {
+if (aValue < bValue) {
           return sortConfig.direction === 'asc' ? -1 : 1;
         }
         if (aValue > bValue) {
@@ -214,6 +242,9 @@ const fetchReport = useCallback(async () => {
         }
         return 0;
       });
+    } else {
+      // FIX: Default stable sort by ID so rows never jump when editing
+      result.sort((a, b) => a.id - b.id);
     }
 
     return result;
@@ -315,12 +346,11 @@ const handleExportExcel = () => {
 
 // Helper function to render a single row
   const renderRow = (item) => {
-    // Fixed: Use uniqueKey to prevent ID collisions
+    // FIX: If the backend sends an empty string '', we MUST respect it and show a blank input.
     const currentPhysical = physicalBalances[item.uniqueKey] !== undefined 
       ? physicalBalances[item.uniqueKey] 
-      : item.physical_balance;
+      : (item.physical_balance === '' || item.physical_balance === null ? '' : item.physical_balance);
     
-    // Safety check for book_balance
     const bookBalance = parseFloat(item.book_balance || 0);
     const physicalVal = parseFloat(currentPhysical || 0);
     const diff = physicalVal - bookBalance;
@@ -328,7 +358,6 @@ const handleExportExcel = () => {
     const hasUnsavedChanges = physicalBalances[item.uniqueKey] !== undefined;
     const itemType = getItemTypeFromCategory(item.category);
     
-    // Safe values for display (prevent NaNs)
     const openingStock = parseFloat(item.opening_stock || 0);
     const openingCost = parseFloat(item.opening_cost || 0);
     const addedQty = parseFloat(item.added_qty || 0);
@@ -338,29 +367,17 @@ const handleExportExcel = () => {
     return (
       <tr key={item.uniqueKey} className="hover:bg-gray-50 transition-colors">
         <td className="p-3 font-bold text-left text-gray-800">{item.name}</td>
-        {/* Type Column for No Grouping View */}
+        
         {activeSubTab === 'total' && groupBy === 'none' && (
           <td className="p-3 text-xs font-bold text-gray-500 bg-gray-50/50 border-x border-gray-100">
             {item.category}
           </td>
         )}
         
-        {/* Opening Stock */}
-        <td className="p-3 text-gray-500 font-medium">
-            {openingStock.toFixed(2)}
-        </td>
+        <td className="p-3 text-gray-500 font-medium">{openingStock.toFixed(2)}</td>
+        <td className="p-3 text-gray-500">{openingCost.toFixed(2)}</td>
+        <td className="p-3 text-blue-600 font-bold bg-blue-50/50">{addedQty.toFixed(2)}</td>
         
-        {/* Opening Cost */}
-        <td className="p-3 text-gray-500">
-            {openingCost.toFixed(2)}
-        </td>
-        
-        {/* Added/Purchased */}
-        <td className="p-3 text-blue-600 font-bold bg-blue-50/50">
-            {addedQty.toFixed(2)}
-        </td>
-        
-        {/* Usage & Breakdown */}
         <td className="p-3">
           <div className="flex flex-col items-center">
             <span className={`font-bold ${usageQty > 0 ? 'text-red-500' : 'text-gray-400'}`}>
@@ -373,7 +390,6 @@ const handleExportExcel = () => {
                     <span title="Direct Sales">S: {(item.sales_usage || 0).toFixed(1)}</span>
                 </>
               )}
-              {/* For Roasted/Blended/Flavor, show logic based on type */}
               {item.category !== 'Green Coffee' && activeSubTab !== 'green' && (
                   <>
                     {(item.prod_usage || 0) > 0 && <span>Prod: {(item.prod_usage || 0).toFixed(1)}</span>}
@@ -384,15 +400,12 @@ const handleExportExcel = () => {
           </div>
         </td>
         
-        {/* Book Balance */}
-        <td className="p-3 font-black bg-gray-50 text-gray-800">
-            {bookBalance.toFixed(3)}
-        </td>
+        <td className="p-3 font-black bg-gray-50 text-gray-800">{bookBalance.toFixed(3)}</td>
         
-        {/* Physical Balance Input */}
+{/* Physical Balance Input */}
         <td className="p-2 bg-orange-50">
           <div className="flex items-center gap-2 justify-center">
-<input 
+            <input 
               type="number" 
               step="0.001"
               className={`w-24 bg-white border ${hasUnsavedChanges ? 'border-orange-500 ring-2 ring-orange-200' : 'border-gray-300'} text-center font-bold outline-none text-orange-900 p-2 rounded transition-all`}
@@ -413,12 +426,8 @@ const handleExportExcel = () => {
           </div>
         </td>
         
-        {/* Ending Cost */}
-        <td className="p-3 font-bold text-[#556B2F]">
-            {endingCost.toFixed(2)}
-        </td>
+        <td className="p-3 font-bold text-[#556B2F]">{endingCost.toFixed(2)}</td>
         
-        {/* Difference */}
         <td className="p-3">
           <span className={`font-black px-3 py-1 rounded-full text-xs ${
               Math.abs(diff) < 0.001 ? 'bg-gray-100 text-gray-400' : 
@@ -453,6 +462,34 @@ const handleExportExcel = () => {
         message={lang === 'ar' ? 'هل أنت متأكد من حفظ الرصيد الفعلي؟' : 'Are you sure you want to save the physical balance?'}
         lang={lang}
       />
+
+{/* TIME MACHINE HEADER */}
+      <div className="bg-white p-4 rounded-2xl shadow-sm border border-gray-200 flex flex-col md:flex-row justify-between items-center gap-4 mb-4">
+        <div className="flex gap-2">
+          <select 
+            value={selectedMonth} 
+            onChange={e => setSelectedMonth(parseInt(e.target.value))}
+            className="p-2 border-2 border-gray-200 rounded-lg font-bold text-gray-700 outline-none focus:border-purple-500"
+          >
+            {Array.from({ length: 12 }, (_, i) => i + 1).map(m => (
+              <option key={m} value={m}>
+                {new Date(2000, m-1).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-US', { month: 'long' })}
+              </option>
+            ))}
+          </select>
+          <select 
+            value={selectedYear} 
+            onChange={e => setSelectedYear(parseInt(e.target.value))}
+            className="p-2 border-2 border-gray-200 rounded-lg font-bold text-gray-700 outline-none focus:border-purple-500"
+          >
+            {[2024, 2025, 2026, 2027].map(y => <option key={y} value={y}>{y}</option>)}
+          </select>
+        </div>
+        <div className="text-sm font-bold text-gray-500">
+          <i className="fa-solid fa-info-circle mr-2"></i>
+          {lang === 'ar' ? 'حفظ الرصيد الفعلي سيجعله رصيد أول المدة للشهر التالي تلقائياً' : 'Saving physical balance sets it as opening stock for the next month.'}
+        </div>
+      </div>
 
       {/* Tabs */}
       <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
@@ -643,7 +680,6 @@ const handleExportExcel = () => {
               </thead>
               <tbody className="divide-y divide-gray-200">
                 {activeSubTab === 'total' && groupBy === 'category' ? (
-                  // GROUPED VIEW
                   Object.entries(sortedData.reduce((acc, item) => {
                     const cat = item.category || 'Other';
                     if (!acc[cat]) acc[cat] = [];
@@ -651,9 +687,7 @@ const handleExportExcel = () => {
                     return acc;
                   }, {})).map(([category, items]) => (
                     <React.Fragment key={category}>
-                      {/* Category Header */}
                       <tr className="bg-gray-100">
-                        {/* Increased colspan to account for potential extra column */}
                         <td colSpan="10" className="p-3 font-black text-gray-700 uppercase tracking-wider border-y-2 border-white text-left px-6">
                           <div className="flex items-center gap-2">
                             <i className="fa-solid fa-layer-group text-purple-500"></i>
@@ -661,24 +695,15 @@ const handleExportExcel = () => {
                           </div>
                         </td>
                       </tr>
-                      
-                      {/* Rows */}
                       {items.map(item => renderRow(item))}
-                      
-                      {/* Category Summary */}
                       <tr className="bg-gray-50 border-b-4 border-white font-bold text-xs text-gray-500">
-                        <td colSpan="7" className="p-2 text-right uppercase tracking-wider">
-                          {lang === 'ar' ? `إجمالي قيمة ${category}` : `Total ${category} Value`}:
-                        </td>
-                        <td className="p-2 text-[#556B2F] font-black text-sm">
-                          {items.reduce((sum, i) => sum + parseFloat(i.ending_cost || 0), 0).toFixed(2)}
-                        </td>
+                        <td colSpan="7" className="p-2 text-right uppercase tracking-wider">{lang === 'ar' ? `إجمالي قيمة ${category}` : `Total ${category} Value`}:</td>
+                        <td className="p-2 text-[#556B2F] font-black text-sm">{items.reduce((sum, i) => sum + parseFloat(i.ending_cost || 0), 0).toFixed(2)}</td>
                         <td></td>
                       </tr>
                     </React.Fragment>
                   ))
                 ) : (
-                  // STANDARD VIEW (No Grouping)
                   sortedData.map(item => renderRow(item))
                 )}
               </tbody>

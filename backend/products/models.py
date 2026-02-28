@@ -334,3 +334,32 @@ class SalesOrderFlavorUsage(models.Model):
 
     def __str__(self):
         return f"{self.weight_used}kg of {self.flavor_type.name} for INV-{self.sales_order.id}"
+
+# ==========================================
+# MONTH-END CLOSING & SNAPSHOTS
+# ==========================================
+
+class MonthCloseRecord(models.Model):
+    """Marks a specific month and year as completely closed and locked."""
+    month = models.IntegerField()
+    year = models.IntegerField()
+    closed_at = models.DateTimeField(auto_now_add=True)
+    
+    class Meta:
+        unique_together = ('month', 'year')
+
+    def __str__(self):
+        return f"Closed: {self.month}/{self.year}"
+
+class InventorySnapshot(models.Model):
+    """Saves the exact physical balance and value of an item at the moment a month is closed."""
+    close_record = models.ForeignKey(MonthCloseRecord, on_delete=models.CASCADE, related_name='snapshots')
+    item_type = models.CharField(max_length=20) # 'green', 'roasted', 'blended', 'flavor'
+    item_id = models.IntegerField()
+    
+    # The frozen numbers at the end of that month
+    physical_balance = models.DecimalField(max_digits=10, decimal_places=3, default=0)
+    total_value = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+
+    def __str__(self):
+        return f"{self.item_type} ID {self.item_id} - {self.physical_balance}kg"
