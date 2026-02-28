@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import api from '../api';
 import { useNavigate } from 'react-router-dom';
 
@@ -70,14 +70,14 @@ const NewSale = ({ lang }) => {
   const paymentAmount    = payment.isPercent
     ? finalTotal * (parseFloat(payment.value || 0) / 100)
     : parseFloat(payment.value || 0);
-  const remainingBalance = finalTotal - paymentAmount;
+const remainingBalance = finalTotal - paymentAmount;
 
-  const showToast = (message, type = 'success') => {
+  const showToast = useCallback((message, type = 'success') => {
     setToast({ message, type });
     setTimeout(() => setToast(null), 4000);
-  };
+  }, []);
 
-  const validateForm = () => {
+  const validateForm = useCallback(() => {
     const e = {};
     if (!selectedCustomerId) e.customer = lang === 'ar' ? 'يرجى اختيار العميل' : 'Please select a customer';
 
@@ -101,14 +101,14 @@ const NewSale = ({ lang }) => {
 
     setErrors(e);
     return Object.keys(e).length === 0;
-  };
+  }, [selectedCustomerId, tahn, khidma, items, inventories, discountAmount, subtotal, paymentAmount, finalTotal, lang]);
 
-  const addItem = (type = 'green', prodId = '', weight = '', price = '', name = '', rLevel = 'medium') => {
+const addItem = useCallback((type = 'green', prodId = '', weight = '', price = '', name = '', rLevel = 'medium') => {
     setItems(prev => [...prev, { product_type: type, product_id: prodId, roast_level: type === 'roasted' ? rLevel : '', name, weight, price_per_kg: price, total: (parseFloat(weight) * parseFloat(price)) || 0 }]);
     setErrors(prev => ({ ...prev, items: null }));
-  };
+  }, []);
 
-  const updateItem = (idx, field, val) => {
+  const updateItem = useCallback((idx, field, val) => {
     setItems(prev => {
       const next = [...prev];
       const item = { ...next[idx] };
@@ -120,9 +120,11 @@ const NewSale = ({ lang }) => {
       return next;
     });
     setErrors(prev => { const e = { ...prev }; delete e[`item_${idx}_${field}`]; return e; });
-  };
+  }, []);
 
-  const removeItem = idx => { setItems(prev => prev.filter((_, i) => i !== idx)); };
+  const removeItem = useCallback((idx) => { 
+    setItems(prev => prev.filter((_, i) => i !== idx)); 
+  }, []);
 
   const printReceipt = (orderId, customerName, orderItems, fin) => {
     const pw = window.open('', '_blank');
@@ -216,7 +218,7 @@ const NewSale = ({ lang }) => {
     </div>
   );
 
-  const ServicePanel = ({ state, setState, icon, colorClass, bgClass, borderClass, ringClass, label, feeKey, feeError }) => (
+const ServicePanel = React.memo(({ state, setState, icon, colorClass, bgClass, borderClass, ringClass, label, feeKey, feeError }) => (
     <div className={`rounded-2xl border-2 overflow-hidden transition-all duration-300 ${state.enabled ? borderClass + ' shadow-lg' : 'border-gray-200'}`}>
       <button
         type="button"
@@ -278,12 +280,11 @@ const NewSale = ({ lang }) => {
                 </span>
               )}
             </div>
-          )}
+)}
         </div>
       )}
     </div>
-  );
-
+  ));
   return (
     <div className="max-w-7xl mx-auto px-4 py-8 pb-24">
 

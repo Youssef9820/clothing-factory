@@ -1,6 +1,7 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 
-const SearchableSelect = ({
+const SearchableSelect = React.memo(({
+
   value,
   onChange,
   options = [],
@@ -29,14 +30,18 @@ const SearchableSelect = ({
     return () => document.removeEventListener('mousedown', handler);
   }, []);
 
-  useEffect(() => {
+useEffect(() => {
     if (open && searchRef.current) searchRef.current.focus();
     if (!open) setHovered(null);
   }, [open]);
 
-  const filtered = options.filter(o =>
-    o.label.toLowerCase().includes(query.toLowerCase())
-  );
+  const filtered = useMemo(() => {
+    if (!query) return options;
+    const lowerQuery = query.toLowerCase();
+    return options.filter(o =>
+      o.label.toLowerCase().includes(lowerQuery)
+    );
+  }, [options, query]);
 
   const handleSelect = (val) => {
     onChange(val);
@@ -266,6 +271,6 @@ const SearchableSelect = ({
       `}</style>
     </div>
   );
-};
+});
 
 export default SearchableSelect;

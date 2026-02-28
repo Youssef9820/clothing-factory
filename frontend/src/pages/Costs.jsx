@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import api from '../api';
 import * as XLSX from 'xlsx';
 
 // Toast Notification Component
-const Toast = ({ message, type, onClose }) => {
+const Toast = React.memo(({ message, type, onClose }) => {
+
   useEffect(() => {
     const timer = setTimeout(onClose, 3000);
     return () => clearTimeout(timer);
@@ -18,14 +19,14 @@ const Toast = ({ message, type, onClose }) => {
       <span className="font-medium">{message}</span>
       <button onClick={onClose} className="ml-auto hover:opacity-70 transition-opacity">
         <i className="fa-solid fa-times"></i>
-      </button>
+</button>
     </div>
   );
-};
+});
 
 // Confirmation Modal Component
-const ConfirmModal = ({ isOpen, onClose, onConfirm, title, message, lang }) => {
-  if (!isOpen) return null;
+const ConfirmModal = React.memo(({ isOpen, onClose, onConfirm, title, message, lang }) => {
+    if (!isOpen) return null;
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 animate-fade-in">
@@ -52,18 +53,19 @@ const ConfirmModal = ({ isOpen, onClose, onConfirm, title, message, lang }) => {
           >
             {lang === 'ar' ? 'تأكيد' : 'Confirm'}
           </button>
-        </div>
+</div>
       </div>
     </div>
   );
-};
+});
 
 // Loading Spinner Component
-const LoadingSpinner = () => (
+
+const LoadingSpinner = React.memo(() => (
   <div className="flex items-center justify-center py-12">
     <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#556B2F]"></div>
   </div>
-);
+));
 
 const Costs = ({ lang }) => {
   const [activeSubTab, setActiveSubTab] = useState('green');
@@ -74,14 +76,18 @@ const Costs = ({ lang }) => {
   const [toast, setToast] = useState(null);
   const [sortConfig, setSortConfig] = useState({ key: null, direction: 'asc' });
   const [confirmModal, setConfirmModal] = useState({ isOpen: false, itemId: null, value: null });
-  const [searchQuery, setSearchQuery] = useState('');
+const [searchQuery, setSearchQuery] = useState('');
   const [groupBy, setGroupBy] = useState('category'); // Default to 'category' for total view
+
+  const hideToast = useCallback(() => {
+    setToast(null);
+  }, []);
 
   const showToast = (message, type = 'success') => {
     setToast({ message, type });
   };
 
-  const fetchReport = async () => {
+const fetchReport = useCallback(async () => {
     try {
       setLoading(true);
       setPhysicalBalances({}); // Reset edits on tab switch
@@ -114,16 +120,16 @@ const Costs = ({ lang }) => {
         const response = await api.get(`/api/products/reports/inventory-costs/?type=${activeSubTab}`);
         setReportData(response.data.map((i, idx) => ({...i, uniqueKey: `${activeSubTab}-${i.id}-${idx}`})));
       }
-    } catch (error) {
+} catch (error) {
       showToast(lang === 'ar' ? 'فشل في تحميل البيانات' : 'Failed to load data', 'error');
     } finally {
       setLoading(false);
     }
-  };
+  }, [activeSubTab, lang]); // Added lang as a dependency for the translation inside
 
   useEffect(() => {
     fetchReport();
-  }, [activeSubTab]); // Refetch when tab changes
+  }, [fetchReport]); // Now safely depends on the memoized fetchReport
 
   const savePhysicalBalance = async (id, value, itemType) => {
     try {
@@ -172,19 +178,19 @@ const Costs = ({ lang }) => {
     setSortConfig({ key, direction });
   };
 
-  const getSortedData = () => {
-    let sortedData = [...reportData];
+  const sortedData = useMemo(() => {
+    let result = [...reportData];
 
     // Apply search filter
     if (searchQuery) {
-      sortedData = sortedData.filter(item =>
+      result = result.filter(item =>
         item.name.toLowerCase().includes(searchQuery.toLowerCase())
       );
     }
 
     // Apply sorting
     if (sortConfig.key) {
-      sortedData.sort((a, b) => {
+      result.sort((a, b) => {
         let aValue = a[sortConfig.key];
         let bValue = b[sortConfig.key];
 
@@ -210,8 +216,9 @@ const Costs = ({ lang }) => {
       });
     }
 
-    return sortedData;
-  };
+    return result;
+  }, [reportData, searchQuery, sortConfig, physicalBalances]);
+
 const handleExportExcel = () => {
     const dataToExport = sortedData.map(item => {
       const row = {};
@@ -425,16 +432,15 @@ const handleExportExcel = () => {
     );
   };
 
-  const sortedData = getSortedData();
-
   return (
+    
     <div className="space-y-6 animate-fade-in pb-20">
-      {/* Toast Notifications */}
+{/* Toast Notifications */}
       {toast && (
         <Toast
           message={toast.message}
           type={toast.type}
-          onClose={() => setToast(null)}
+          onClose={hideToast}
         />
       )}
 

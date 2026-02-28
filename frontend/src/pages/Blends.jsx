@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import api from '../api';
 import SearchableSelect from './SearchableSelect';
 
@@ -41,11 +41,7 @@ const Blends = ({ lang }) => {
   // ── helpers ──────────────────────────────────────────────────────────────
   const searchLabel = lang === 'ar' ? 'بحث' : 'Search';
 
-  useEffect(() => {
-    fetchInitialData();
-  }, []);
-
-  const fetchInitialData = async () => {
+const fetchInitialData = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
@@ -69,17 +65,21 @@ const Blends = ({ lang }) => {
         message: errorMessage,
         isNetworkError: !err.response,
       });
-    } finally {
+} finally {
       setLoading(false);
     }
-  };
+  }, [lang]);
 
-  const showNotification = (type, message) => {
+  useEffect(() => {
+    fetchInitialData();
+  }, [fetchInitialData]);
+
+const showNotification = useCallback((type, message) => {
     setNotification({ type, message });
     setTimeout(() => setNotification(null), 5000);
-  };
+  }, []);
 
-  const validateRecipe = () => {
+  const validateRecipe = useCallback(() => {
     const errors = {};
     
     if (!recipeName.trim()) {
@@ -104,9 +104,9 @@ const Blends = ({ lang }) => {
       }
     });
     
-    setRecipeErrors(errors);
+setRecipeErrors(errors);
     return Object.keys(errors).length === 0;
-  };
+  }, [recipeName, recipeIngredients, lang]);
 
   const handleSaveRecipe = async () => {
     if (!validateRecipe()) {
@@ -168,13 +168,13 @@ const Blends = ({ lang }) => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const cancelEdit = () => {
+const cancelEdit = useCallback(() => {
     setEditingRecipeId(null);
     setRecipeName("");
     setRecipeIngredients([{ type: 'coffee', coffee_type: "", roast_level: "", flavor_type: "", weight: "" }]);
-  };
+  }, []);
 
-  const handleRecipeItemChange = (idx, uniqueKey) => {
+  const handleRecipeItemChange = useCallback((idx, uniqueKey) => {
     const newIng = [...recipeIngredients];
     const selectedRoastedItem = roastedStock.find(r => r.id === parseInt(uniqueKey));
     
@@ -185,10 +185,10 @@ const Blends = ({ lang }) => {
         newIng[idx].roast_level = selectedRoastedItem.roast_level;
       }
     }
-    setRecipeIngredients(newIng);
+setRecipeIngredients(newIng);
     const { [`ingredient_${idx}`]: _, ...rest } = recipeErrors;
     setRecipeErrors(rest);
-  };
+  }, [recipeIngredients, roastedStock, coffeeTypes, recipeErrors]);
 
   // Production handlers
   const handleProduction = async () => {
@@ -261,31 +261,36 @@ const Blends = ({ lang }) => {
     }
   };
 
-  const updateProdWeight = (idx, val) => {
-    const updated = [...prodIngredients];
-    updated[idx].weight = val;
-    setProdIngredients(updated);
-  };
+const updateProdWeight = useCallback((idx, val) => {
+    setProdIngredients(prev => {
+      const updated = [...prev];
+      updated[idx].weight = val;
+      return updated;
+    });
+  }, []);
   
-  const removeProdIngredient = (idx) => {
-    setProdIngredients(prodIngredients.filter((_, i) => i !== idx));
-  };
+  const removeProdIngredient = useCallback((idx) => {
+    setProdIngredients(prev => prev.filter((_, i) => i !== idx));
+  }, []);
 
-  const addProdIngredient = () => {
-    setProdIngredients([...prodIngredients, { type: 'coffee', id: "", name: "", weight: "", stock: 0 }]);
-  };
+  const addProdIngredient = useCallback(() => {
+    setProdIngredients(prev => [...prev, { type: 'coffee', id: "", name: "", weight: "", stock: 0 }]);
+  }, []);
 
-  const updateProdIngredientType = (idx, type) => {
-    const updated = [...prodIngredients];
-    updated[idx].type = type;
-    updated[idx].id = "";
-    updated[idx].name = "";
-    updated[idx].stock = 0;
-    setProdIngredients(updated);
-  };
+  const updateProdIngredientType = useCallback((idx, type) => {
+    setProdIngredients(prev => {
+      const updated = [...prev];
+      updated[idx].type = type;
+      updated[idx].id = "";
+      updated[idx].name = "";
+      updated[idx].stock = 0;
+      return updated;
+    });
+  }, []);
 
-  const updateProdIngredientItem = (idx, id) => {
-    const updated = [...prodIngredients];
+  const updateProdIngredientItem = useCallback((idx, id) => {
+    setProdIngredients(prev => {
+      const updated = [...prev];
     const type = updated[idx].type;
     
     if (type === 'flavor') {
@@ -296,13 +301,14 @@ const Blends = ({ lang }) => {
     } else {
       const r = roastedStock.find(x => x.id === parseInt(id));
       updated[idx].id = id;
-      updated[idx].name = r ? `${r.coffee_name} - ${r.roast_level}` : "";
+updated[idx].name = r ? `${r.coffee_name} - ${r.roast_level}` : "";
       updated[idx].stock = r ? parseFloat(r.total_weight) : 0;
     }
-    setProdIngredients(updated);
-  };
+    return updated;
+    });
+  }, [flavors, roastedStock]);
 
-  const handleTargetWeightChange = (newTotal) => {
+  const handleTargetWeightChange = useCallback((newTotal) => {
     setTargetTotalWeight(newTotal);
     const total = parseFloat(newTotal);
     
@@ -310,10 +316,10 @@ const Blends = ({ lang }) => {
       const updated = prodIngredients.map(ing => ({
         ...ing,
         weight: (total * (ing.ratio || 0)).toFixed(3)
-      }));
+}));
       setProdIngredients(updated);
     }
-  };
+  }, [prodIngredients]);
 
   // ── option builders ───────────────────────────────────────────────────────
   const typeOptions = [

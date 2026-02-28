@@ -1,4 +1,4 @@
-import React, { createContext, useState, useEffect, useContext } from 'react';
+import React, { createContext, useState, useEffect, useContext, useCallback, useMemo } from 'react';
 import api from '../api';
 
 const AuthContext = createContext({});
@@ -8,11 +8,7 @@ export const AuthProvider = ({ children }) => {
     const [loading, setLoading] = useState(true); 
     const [error, setError] = useState(null);
 
-    useEffect(() => {
-        checkAuthStatus();
-    }, []);
-
-    const checkAuthStatus = async () => {
+    const checkAuthStatus = useCallback(async () => {
         try {
             await api.get('/api/auth/csrf/');
             const response = await api.get('/api/auth/status/');
@@ -22,10 +18,14 @@ export const AuthProvider = ({ children }) => {
         } finally {
             setLoading(false);
         }
-    };
+    }, []);
+
+    useEffect(() => {
+        checkAuthStatus();
+    }, [checkAuthStatus]);
 
     // LOGIN Function with Delay
-    const login = async (username, password) => {
+    const login = useCallback(async (username, password) => {
         setError(null);
         try {
             // 1. Fetch fresh token
@@ -48,10 +48,10 @@ export const AuthProvider = ({ children }) => {
             }
             return false;
         }
-    };
+    }, []);
 
     // LOGOUT Function with Delay
-    const logout = async () => {
+    const logout = useCallback(async () => {
         try {
             // 1. Fetch fresh token to ensure we can post
             await api.get('/api/auth/csrf/');
@@ -65,10 +65,19 @@ export const AuthProvider = ({ children }) => {
         } finally {
             setUser(null);
         }
-    };
+    }, []);
+
+    // Memoize the context value so it doesn't trigger re-renders unless these variables change
+    const contextValue = useMemo(() => ({
+        user,
+        login,
+        logout,
+        loading,
+        error
+    }), [user, login, logout, loading, error]);
 
     return (
-        <AuthContext.Provider value={{ user, login, logout, loading, error }}>
+        <AuthContext.Provider value={contextValue}>
             {!loading && children} 
         </AuthContext.Provider>
     );
