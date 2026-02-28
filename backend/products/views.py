@@ -28,7 +28,6 @@ class CoffeeTypeView(generics.ListCreateAPIView):
     queryset = CoffeeType.objects.all()
     serializer_class = CoffeeTypeSerializer
 
-# Allow Editing/Deleting a specific Green Coffee Type
 class CoffeeTypeDetailView(generics.RetrieveUpdateDestroyAPIView):
     queryset = CoffeeType.objects.all()
     serializer_class = CoffeeTypeSerializer    
@@ -137,27 +136,19 @@ def create_recipe(request):
 @api_view(['PUT'])
 @transaction.atomic
 def update_blend_recipe(request, pk):
-    """
-    Updates a blend's name and fully replaces its ingredients.
-    """
     try:
         blend = Blend.objects.get(pk=pk)
     except Blend.DoesNotExist:
         return Response({'error': 'Blend not found'}, status=404)
 
-    # 1. Update Name
     new_name = request.data.get('name')
     if new_name:
         blend.name = new_name
         blend.save()
 
-    # 2. Update Ingredients (Delete old, Create new)
     ingredients_data = request.data.get('ingredients')
     if ingredients_data is not None:
-        # Wipe old ingredients
         BlendIngredient.objects.filter(blend=blend).delete()
-        
-        # Add new ones
         for item in ingredients_data:
             BlendIngredient.objects.create(
                 blend=blend, 
@@ -171,7 +162,6 @@ def update_blend_recipe(request, pk):
 
 @api_view(['POST'])
 def create_roast_recipe(request):
-    # Note: With the new flow, Roast Recipes might be redundant or just templates
     name = request.data.get('name')
     ingredients = request.data.get('ingredients')
     recipe = RoastRecipe.objects.create(name=name)
@@ -260,7 +250,6 @@ def produce_blend(request):
         total_weight_in += qty
         
         if item['type'] == 'coffee': 
-            # item['id'] is the RoastedInventory ID
             inv = RoastedInventory.objects.get(id=item['id']) 
             
             if inv.total_weight < qty:
@@ -294,7 +283,6 @@ def produce_blend(request):
                 if remaining <= 0: break
                 take = min(fb.weight_kg, remaining)
                 
-                # PREVENT CRASH: If price is empty/null, treat it as 0
                 price = fb.price_per_kg if fb.price_per_kg is not None else 0
                 chunk = take * decimal.Decimal(price)
                 cost_chunk += chunk
@@ -303,7 +291,6 @@ def produce_blend(request):
                 fb.save()
                 remaining -= take
                 
-                # FIX: Record usage correctly in the Flavor Usage table
                 ProductionFlavorUsage.objects.create(
                     production_log=log_entry,
                     flavor_batch=fb,
@@ -335,10 +322,21 @@ def create_sale(request):
     items_data = data.get('items', [])
     order_date = data.get('date')
     
-    if not customer_id or not items_data:
-        return Response({"error": "Missing Customer or Items"}, status=400)
+    # Extract fees
+    tahn_fee = decimal.Decimal(data.get('tahn_fee') or 0)
+    khidma_fee = decimal.Decimal(data.get('khidma_fee') or 0)
+    
+    if not customer_id:
+        return Response({"error": "Missing Customer"}, status=400)
+        
+    # Check if they have NO items AND NO fees
+    if not items_data and tahn_fee == 0 and khidma_fee == 0:
+        return Response({"error": "Missing Items or Services"}, status=400)
 
-    customer = Customer.objects.get(id=customer_id)
+    try:
+        customer = Customer.objects.get(id=customer_id)
+    except Customer.DoesNotExist:
+        return Response({"error": "Customer not found"}, status=404)
     
     order = SalesOrder.objects.create(
         customer=customer,
@@ -349,10 +347,14 @@ def create_sale(request):
         status='credit'
     )
 
-    grand_total_revenue = decimal.Decimal(0)
+
+    grand_total_revenue = tahn_fee + khidma_fee
     total_fifo_cost = decimal.Decimal(0)
     total_weight = decimal.Decimal(0)
     types_in_order = set()
+    
+    if tahn_fee > 0 or khidma_fee > 0:
+        types_in_order.add('mixed')
 
     for item in items_data:
         p_type = item.get('product_type')
@@ -403,13 +405,11 @@ def create_sale(request):
             total_fifo_cost += item_cost
 
         elif p_type == 'blended':
-            # FIXED: Now properly tracks blended items separately
             inv = BlendedInventory.objects.get(id=p_id)
             
             if inv.total_weight < qty:
                 raise Exception(f"Shortage of Blend: {inv.blend.name}")
             
-            # Calculate Cost (Weighted Average)
             if inv.total_weight > 0:
                 unit_cost = inv.total_value / inv.total_weight
             else:
@@ -417,7 +417,6 @@ def create_sale(request):
             
             item_cost = qty * unit_cost
             
-            # Create usage record (THIS IS THE KEY FIX!)
             SalesOrderBlendedUsage.objects.create(
                 sales_order=order,
                 blended_inventory=inv,
@@ -425,22 +424,18 @@ def create_sale(request):
                 cost_at_sale=item_cost
             )
             
-            # Update Inventory
             inv.total_weight -= qty
             inv.total_value -= item_cost
             inv.save()
             
-            # Add to Order Cost
             total_fifo_cost += item_cost
 
         elif p_type == 'flavor':
-            # FIXED: Now properly tracks flavor items separately
             flavor_type = FlavorType.objects.get(id=p_id)
             
             if flavor_type.total_weight < qty:
                 raise Exception(f"Shortage of Flavor: {flavor_type.name}")
             
-            # Use FIFO for flavors
             f_batches = FlavorBatch.objects.filter(flavor_type=flavor_type, weight_kg__gt=0).order_by('date')
             remaining = qty
             item_cost = decimal.Decimal(0)
@@ -455,7 +450,6 @@ def create_sale(request):
                 fb.save()
                 remaining -= take
             
-            # Create usage record (THIS IS THE KEY FIX!)
             SalesOrderFlavorUsage.objects.create(
                 sales_order=order,
                 flavor_type=flavor_type,
@@ -465,15 +459,33 @@ def create_sale(request):
             
             total_fifo_cost += item_cost
 
-    if len(types_in_order) == 1:
-        order.product_type = list(types_in_order)[0]
-    elif len(types_in_order) > 1:
-        order.product_type = 'mixed'
+        elif p_type == 'طحن':
+            pass  
+
+        elif p_type == 'خدمة':
+            pass  
+
 
     discount_val = decimal.Decimal(data.get('discount_amount') or 0)
+    
+
+    order.tahn_fee = tahn_fee
+    order.tahn_weight = decimal.Decimal(data.get('tahn_weight') or 0)
+    order.khidma_fee = khidma_fee
+    order.khidma_weight = decimal.Decimal(data.get('khidma_weight') or 0)
+    
     order.discount_amount = discount_val
     order.total_amount = grand_total_revenue - discount_val
     order.weight_kg = total_weight
+    
+
+    if not types_in_order and (tahn_fee > 0 or khidma_fee > 0):
+        order.product_type = 'mixed'
+    elif len(types_in_order) == 1:
+        order.product_type = list(types_in_order)[0]
+    elif len(types_in_order) > 1:
+        order.product_type = 'mixed'
+        
     order.total_fifo_cost = total_fifo_cost
     order.profit = order.total_amount - total_fifo_cost
     
@@ -501,9 +513,7 @@ def customer_list(request):
             return Response(serializer.data, status=201)
         return Response(serializer.errors, status=400)
 
-# --- Reporting Views ---
 
-# views.py
 
 @api_view(['GET'])
 def inventory_costs_report(request):
@@ -520,10 +530,9 @@ def inventory_costs_report(request):
         items = FlavorType.objects.all()
 
     for item in items:
-        # Defaults
         opening_qty = 0
         opening_c = 0
-        added_qty = 0  # Purchases or Production
+        added_qty = 0
         added_c = 0
         
         t_prod_usage = 0
@@ -532,17 +541,14 @@ def inventory_costs_report(request):
         if inv_type == 'green':
             name = item.name
             
-            # 1. Opening Stock (Batches marked as opening)
             op_batches = item.batches.filter(is_opening_stock=True)
             opening_qty = sum(b.weight_kg for b in op_batches) + sum(u.weight_used for b in op_batches for u in b.roastingredientusage_set.all()) + sum(u.weight_used for b in op_batches for u in b.sales_usages.all())
             opening_c = sum(b.total_cost for b in op_batches)
 
-            # 2. Purchases (Batches NOT marked as opening)
             pur_batches = item.batches.filter(is_opening_stock=False)
             added_qty = sum(b.weight_kg for b in pur_batches) + sum(u.weight_used for b in pur_batches for u in b.roastingredientusage_set.all()) + sum(u.weight_used for b in pur_batches for u in b.sales_usages.all())
             added_c = sum(b.total_cost for b in pur_batches)
 
-            # Usages
             for b in item.batches.all():
                 t_prod_usage += sum(u.weight_used for u in b.roastingredientusage_set.all())
                 t_sales_usage += sum(u.weight_used for u in b.sales_usages.all())
@@ -550,17 +556,11 @@ def inventory_costs_report(request):
         elif inv_type == 'flavor':
             name = item.name
             
-            # 1. Opening Stock
             op_batches = item.flavor_batches.filter(is_opening_stock=True)
-            # We must reconstruct original weight by adding back usage
-            # Note: ProductionIngredientUsage doesn't link to FlavorBatch directly in simple models, 
-            # but if you track it simply:
             current_op_weight = sum(b.weight_kg for b in op_batches)
-            # Simplified: For flavors, we might just take current total_cost of opening batches
-            opening_qty = current_op_weight # (Approximate if we don't strictly track batch usage for flavors)
+            opening_qty = current_op_weight
             opening_c = sum(b.total_cost for b in op_batches)
 
-            # 2. Purchases
             pur_batches = item.flavor_batches.filter(is_opening_stock=False)
             added_qty = sum(b.weight_kg for b in pur_batches)
             added_c = sum(b.total_cost for b in pur_batches)
@@ -569,29 +569,18 @@ def inventory_costs_report(request):
             t_sales_usage = 0
             book_bal = item.total_weight
             total_usage = t_prod_usage + t_sales_usage
-            
-            # Total ever in system
             total_input = book_bal + total_usage
-            
-            # If we assume Added_Qty (Production) is known, then Opening = Total_Input - Production
-            if inv_type == 'flavor':
-                 # Flavors are bought, so added_qty is Purchases
-                 # We can use the batches to split
-                 pass # Logic above is okay-ish, but let's stick to the mathematical total for consistency if needed.
 
         elif inv_type == 'blended':
             name = item.blend.name
             t_prod_usage = 0
             t_sales_usage = sum(o.weight_kg for o in SalesOrder.objects.filter(product_type='blended', blend=item.blend))
             
-            # Production (Added Qty)
             added_qty = sum(log.weight_produced for log in item.blend.production_runs.all())
             added_c = sum(log.total_cost for log in item.blend.production_runs.all())
             
-            # Opening = (Ending + Usage) - Production
             book_bal = item.total_weight
             opening_qty = (book_bal + t_sales_usage) - added_qty
-            # Cost logic is complex for blended opening, usually 0 unless migration
             opening_c = 0 
 
         elif inv_type in ['light', 'medium', 'dark', 'specialty']:
@@ -599,22 +588,14 @@ def inventory_costs_report(request):
             t_prod_usage = sum(u.weight_used for u in item.productioningredientusage_set.all())
             t_sales_usage = sum(u.weight_used for u in item.salesorderroastedusage_set.all())
             
-            # Production (Added Qty) from Roasting Logs
-            # We need to find logs that produced THIS item
             logs = RoastingLog.objects.filter(coffee_type=item.coffee_type, roast_level=item.roast_level)
             added_qty = sum(l.output_weight for l in logs)
-            # Value of roasted addition is harder to get from logs directly without recalculating
-            # simplified:
             added_c = 0 
             
             book_bal = item.total_weight
             opening_qty = (book_bal + t_prod_usage + t_sales_usage) - added_qty
             opening_c = 0
 
-        # --- Final Compilation ---
-        # For Green/Flavor, we calculated detailed Opening vs Added.
-        # For others, we used backtrack.
-        
         usage_total = t_prod_usage + t_sales_usage
         
         report_data.append({
@@ -748,7 +729,6 @@ def roasted_item_detail(request, pk):
     try:
         item = RoastedInventory.objects.get(pk=pk)
         
-        # CHANGED: Filter by coffee_type, not blend
         incoming = RoastingLog.objects.filter(
             coffee_type=item.coffee_type, 
             roast_level=item.roast_level
@@ -768,7 +748,7 @@ def roasted_item_detail(request, pk):
 
         return Response({
             "id": item.id,
-            "name": item.coffee_type.name, # Changed from blend.name
+            "name": item.coffee_type.name,
             "roast_level": item.get_roast_level_display(),
             "roast_level_id": item.roast_level,
             "current_weight": item.total_weight,
@@ -786,7 +766,6 @@ def roasted_item_detail(request, pk):
 def update_customer_opening(request):
     customer_id = request.data.get('customer_id')
     amount = request.data.get('amount')
-    # Get the month/year being viewed to anchor the balance to that date
     month = request.data.get('month')
     year = request.data.get('year')
     
@@ -795,7 +774,6 @@ def update_customer_opening(request):
         customer.opening_balance = decimal.Decimal(amount)
         
         if month and year:
-            # Set the anchor date to the 1st of that month
             import datetime
             customer.opening_balance_date = datetime.date(int(year), int(month), 1)
             
@@ -812,11 +790,7 @@ def customer_balance_report(request):
     import datetime
     import calendar
     
-    # 1. Define Dates
-    # Start of the report month
     report_start_date = datetime.date(year, month, 1)
-    
-    # End of the report month
     last_day = calendar.monthrange(year, month)[1]
     report_end_date = datetime.date(year, month, last_day)
 
@@ -824,15 +798,11 @@ def customer_balance_report(request):
     
     customers = Customer.objects.all()
     for c in customers:
-        # --- 2. Calculate Opening Balance (As of 1st of selected month) ---
         calculated_opening = decimal.Decimal(0)
         
-        # Check if there is an anchor date and if the report is happening ON or AFTER it
         if c.opening_balance_date and report_start_date >= c.opening_balance_date:
-            # Anchor Logic: Start with Manual Amount
             base = c.opening_balance
             
-            # Add activity BETWEEN Anchor Date and Report Start Date
             delta_sales = SalesOrder.objects.filter(
                 customer=c, 
                 date__gte=c.opening_balance_date, 
@@ -848,7 +818,6 @@ def customer_balance_report(request):
             calculated_opening = base + delta_sales - delta_payments
             
         else:
-            # Historical Logic: Calculate purely from system history from start of time
             hist_sales = SalesOrder.objects.filter(
                 customer=c, 
                 date__lt=report_start_date
@@ -861,7 +830,6 @@ def customer_balance_report(request):
             
             calculated_opening = hist_sales - hist_payments
 
-        # --- 3. Calculate Current Month Activity ---
         current_sales = SalesOrder.objects.filter(
             customer=c, 
             date__gte=report_start_date, 
@@ -880,8 +848,6 @@ def customer_balance_report(request):
             date__lte=report_end_date
         ).aggregate(Sum('amount'))['amount__sum'] or 0
 
-        # --- 4. Closing Balance ---
-        # Balance = Opening + Net Sales - Payments
         closing_balance = calculated_opening + current_sales - current_payments
 
         report_data.append({
@@ -901,28 +867,24 @@ def sales_product_report(request):
     month = int(request.query_params.get('month', 1))
     year = int(request.query_params.get('year', 2026))
     
-    # Filter Orders by date
     orders = SalesOrder.objects.filter(date__year=year, date__month=month)
     
     product_stats = {}
 
     def add_stat(p_id, p_name, category, type_ar, weight, cost_to_customer, roast_level=''):
-        # Create unique key for dictionary
         key = f"{category}_{p_id}"
         
         if key not in product_stats:
-            # Generate Unique Code (G-1, R-1, B-1, F-1)
             prefix = category[0].upper() 
-            if category == 'flavor': prefix = 'F' # Ensure Flavor is F (Green is G)
-            
+            if category == 'flavor': prefix = 'F'
             code = f"{prefix}-{p_id}"
 
             product_stats[key] = {
                 'code': code, 
                 'name': p_name, 
                 'type_ar': type_ar,
-                'category': category,       # New field for reliable filtering
-                'roast_level': roast_level, # New field for reliable filtering
+                'category': category,
+                'roast_level': roast_level,
                 'qty': decimal.Decimal(0),
                 'total_value': decimal.Decimal(0)
             }
@@ -930,44 +892,37 @@ def sales_product_report(request):
         product_stats[key]['total_value'] += cost_to_customer
 
     for order in orders:
-        # Green
         for usage in order.batch_usages.all():
             avg_price = order.total_amount / order.weight_kg if order.weight_kg else 0
             val = usage.weight_used * avg_price
-            # Pass 'green' as category
             add_stat(usage.batch.coffee_type.id, usage.batch.coffee_type.name, "green", "بن أخضر", usage.weight_used, val)
 
-        # Roasted
         for usage in order.roasted_usages.all():
             avg_price = order.total_amount / order.weight_kg if order.weight_kg else 0
             val = usage.weight_used * avg_price
             r_level_ar = usage.roasted_inventory.get_roast_level_display()
             full_name = f"{usage.roasted_inventory.coffee_type.name} ({r_level_ar})"
-            # Pass 'roasted' and the raw roast_level slug (e.g., 'medium')
             add_stat(usage.roasted_inventory.id, full_name, "roasted", "بن محمص", usage.weight_used, val, usage.roasted_inventory.roast_level)
 
-        # Blended
         for usage in order.blended_usages.all():
             avg_price = order.total_amount / order.weight_kg if order.weight_kg else 0
             val = usage.weight_used * avg_price
             add_stat(usage.blended_inventory.blend.id, usage.blended_inventory.blend.name, "blended", "توليفة", usage.weight_used, val)
 
-        # Flavor
         for usage in order.flavor_usages.all():
             avg_price = order.total_amount / order.weight_kg if order.weight_kg else 0
             val = usage.weight_used * avg_price
             add_stat(usage.flavor_type.id, usage.flavor_type.name, "flavor", "نكهات", usage.weight_used, val)
 
-    # Format list
     result = []
     for k, v in product_stats.items():
         avg = v['total_value'] / v['qty'] if v['qty'] > 0 else 0
         result.append({
             'code': v['code'],
-            'type_ar': v['type_ar'], # "النوع" column
-            'type_en': v['name'],    # "النوع 2" column (Name)
-            'category': v['category'], # Internal use for filtering
-            'roast_level': v['roast_level'], # Internal use for filtering
+            'type_ar': v['type_ar'],
+            'type_en': v['name'],
+            'category': v['category'],
+            'roast_level': v['roast_level'],
             'qty': v['qty'],
             'avg_price': avg,
             'total_value': v['total_value']
@@ -981,11 +936,7 @@ def sales_product_report(request):
 @api_view(['POST'])
 @transaction.atomic
 def add_initial_balance(request):
-    """
-    Adds OR Updates Opening Stock.
-    If an opening stock batch exists, it updates it. Otherwise, it creates one.
-    """
-    p_type = request.data.get('type') # 'green', 'roasted', 'blended', 'flavor'
+    p_type = request.data.get('type')
     p_id = request.data.get('id')
     weight = decimal.Decimal(request.data.get('weight', 0))
     price_per_kg = decimal.Decimal(request.data.get('price_per_kg', 0))
@@ -997,20 +948,17 @@ def add_initial_balance(request):
     total_val = weight * price_per_kg
 
     if p_type == 'green':
-        # Check if opening stock exists
         batch = Batch.objects.filter(coffee_type_id=p_id, is_opening_stock=True).first()
         
         if batch:
-            # Update existing
             batch.weight_kg = weight
             batch.price_per_kg = price_per_kg
             batch.total_cost = total_val
-            batch.paid_amount = total_val # Assume opening stock is fully paid
+            batch.paid_amount = total_val
             batch.date = date_val
             batch.save()
             msg = "Opening stock updated"
         else:
-            # Create new
             Batch.objects.create(
                 coffee_type_id=p_id,
                 date=date_val, 
@@ -1045,9 +993,7 @@ def add_initial_balance(request):
             )
             msg = "Flavor opening stock added"
 
-
     elif p_type == 'roasted':
-        
         roast_lvl = request.data.get('roast_level', 'medium')
         date_val = request.data.get('date')
         
@@ -1056,14 +1002,12 @@ def add_initial_balance(request):
         except CoffeeType.DoesNotExist:
             return Response({"error": "Green Coffee ID not found"}, status=404)
 
-        # 1. Get or Create the Roasted Inventory Item
         item, created = RoastedInventory.objects.get_or_create(
             coffee_type=coffee,
             roast_level=roast_lvl,
             defaults={'total_weight': 0, 'total_value': 0}
         )
 
-        # 2. Check for existing "Opening" log (input_weight=0 marks it as Opening/Adjustment)
         existing_log = RoastingLog.objects.filter(
             coffee_type=coffee, 
             roast_level=roast_lvl, 
@@ -1071,34 +1015,22 @@ def add_initial_balance(request):
         ).first()
 
         if existing_log:
-            # UPDATE EXISTING OPENING STOCK
-            # Calculate differences
             weight_diff = weight - existing_log.output_weight
-            
-            # For value, we assume the user is correcting the entry. 
-            # Since we don't store old price, we adjust value based on the NEW price provided.
-            # (New Value - Old Weight * New Price) effectively resets the value contribution of this log
             old_value_estimated = existing_log.output_weight * price_per_kg
             value_diff = total_val - old_value_estimated
-
 
             existing_log.output_weight = weight
             existing_log.date = date_val
             existing_log.save()
 
-# Update Inventory
             item.total_weight += weight_diff
             item.total_value += value_diff
             
-            # Safety Check: Prevent negative balances from adjustment math
             if item.total_weight < 0: item.total_weight = 0
             if item.total_value < 0: item.total_value = 0
             
-            
             msg = "Roasted opening stock updated"
         else:
-            # CREATE NEW OPENING STOCK
-            # input_weight=0 ensures we know this didn't consume green coffee
             RoastingLog.objects.create(
                 coffee_type=coffee,
                 roast_level=roast_lvl,
@@ -1109,14 +1041,12 @@ def add_initial_balance(request):
             )
             
             item.total_weight += weight
-            # FIXED: Used total_val instead of total_value_added
             item.total_value += total_val
             msg = "Roasted opening stock added"
         item.save()
         msg = "Roasted inventory adjusted"
 
     elif p_type == 'blended':
-        # p_id is interpreted as the BLEND ID here
         try:
             blend = Blend.objects.get(id=p_id)
         except Blend.DoesNotExist:
@@ -1124,14 +1054,11 @@ def add_initial_balance(request):
 
         item, _ = BlendedInventory.objects.get_or_create(blend=blend)
         
-        # Check for existing "Opening" log (identified by having NO ingredients used)
-        # We assume if a log has 0 ingredients, it's a manual adjustment/opening stock
         existing_log = ProductionLog.objects.filter(blend=blend).annotate(
             ing_count=Count('ingredient_usages')
         ).filter(ing_count=0).first()
 
         if existing_log:
-            # UPDATE EXISTING
             weight_diff = weight - existing_log.weight_produced
             value_diff = total_val - existing_log.total_cost
 
@@ -1144,7 +1071,6 @@ def add_initial_balance(request):
             item.total_value += value_diff
             msg = "Blended opening stock updated"
         else:
-            # CREATE NEW
             ProductionLog.objects.create(
                 blend=blend,
                 date=date_val,
@@ -1155,7 +1081,6 @@ def add_initial_balance(request):
             item.total_value += total_val
             msg = "Blended opening stock added"
         
-        # Safety Check
         if item.total_weight < 0: item.total_weight = 0
         if item.total_value < 0: item.total_value = 0
         
@@ -1170,9 +1095,6 @@ def add_initial_balance(request):
 
 @api_view(['GET'])
 def full_system_backup(request):
-    """
-    Returns all data for a full system backup
-    """
     data = {
         'green_coffee': CoffeeTypeSerializer(CoffeeType.objects.all(), many=True).data,
         'roasted_inventory': RoastedInventorySerializer(RoastedInventory.objects.all(), many=True).data,
@@ -1187,29 +1109,23 @@ def full_system_backup(request):
 
 @api_view(['GET'])
 def get_available_dates(request):
-    # Collect all unique years from Sales and Payments
     years = set()
     
-    # Add years from Sales Orders
     order_dates = SalesOrder.objects.dates('date', 'year')
     for d in order_dates:
         years.add(d.year)
         
-    # Add years from Payments
     payment_dates = SalesPayment.objects.dates('date', 'year')
     for d in payment_dates:
         years.add(d.year)
         
-    # Always include current year and next year (for planning)
     import datetime
     current_year = datetime.date.today().year
     years.add(current_year)
     years.add(current_year + 1)
     
-    # Sort years
     sorted_years = sorted(list(years))
     
-    # Return 12 months and the dynamic years
     return Response({
         'months': list(range(1, 13)),
         'years': sorted_years

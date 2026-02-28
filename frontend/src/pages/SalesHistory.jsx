@@ -295,113 +295,92 @@ const SalesHistory = ({ lang }) => {
   };
 
   const handlePrintInvoice = (order) => {
-    const printWindow = window.open('', '_blank');
-    const unitPrice = order.weight_kg > 0 ? (order.total_amount / order.weight_kg) : 0;
+    const pw = window.open('', '_blank');
     
+    // Fallback if price is zero due to missing weight
+    let unitPrice = 0;
+    if (order.weight_kg > 0 && order.total_amount > 0) {
+      unitPrice = order.total_amount / order.weight_kg;
+    }
+    
+    const fmtName = (name, type, roastLevel) => {
+      const t = (type || '').toLowerCase();
+      if (t === 'green')   return `${name} (أخضر)`;
+      if (t === 'roasted') { const l = { light: 'فاتح', medium: 'وسط', dark: 'غامق', specialty: 'Specialty' }[roastLevel] || roastLevel; return `${name} (محمص-${l || ''})`; }
+      if (t === 'blended') return `${name} (توليفة)`;
+      if (t === 'flavor')  return `${name} (نكهة)`;
+      return name || '';
+    };
+
+    // Prepare Items
     const orderItems = order.order_items && order.order_items.length > 0 
       ? order.order_items.map(i => ({
-          name: formatItemName(i.name, i.type, i.roast_level),
+          name: fmtName(i.name, i.type, i.roast_level),
           weight: i.weight,
           price_per_kg: unitPrice,
           total: (parseFloat(i.weight) * unitPrice).toFixed(2)
         }))
-      : [{
-          name: formatItemName(getProductName(order), order.product_type, ''), 
+      : (order.weight_kg > 0 ? [{
+          name: fmtName(getProductName(order), order.product_type, ''), 
           weight: order.weight_kg,
           price_per_kg: unitPrice,
           total: order.total_amount
-      }];
+      }] : []);
 
-    const htmlContent = `
-      <!DOCTYPE html>
-      <html dir="rtl" lang="ar">
-      <head>
-        <title>فاتورة #${order.id}</title>
-        <style>
-          body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; padding: 20px; color: #000; }
-          .container { max-width: 210mm; margin: 0 auto; border: 1px solid #eee; padding: 40px; min-height: 297mm; }
-          .header { text-align: center; margin-bottom: 40px; border-bottom: 2px solid #000; padding-bottom: 20px; }
-          .logo { width: 100px; height: auto; filter: grayscale(100%); margin-bottom: 15px; }
-          .info-grid { display: flex; justify-content: space-between; margin-bottom: 30px; border-bottom: 1px solid #ccc; padding-bottom: 20px; }
-          .info-item { font-size: 16px; font-weight: bold; }
-          table { width: 100%; border-collapse: collapse; margin-bottom: 30px; }
-          th { border-bottom: 2px solid #000; padding: 10px; text-align: right; font-weight: bold; }
-          td { border-bottom: 1px solid #eee; padding: 10px; text-align: right; }
-          .totals { margin-left: auto; width: 300px; }
-          .total-row { display: flex; justify-content: space-between; padding: 8px 0; font-size: 16px; }
-          .final-total { border-top: 2px solid #000; border-bottom: 2px solid #000; padding: 15px 0; font-weight: 900; font-size: 20px; margin-top: 10px; }
-          .footer { text-align: center; margin-top: 50px; font-size: 12px; color: #555; border-top: 1px solid #eee; padding-top: 20px; }
-          @media print {
-            body { padding: 0; }
-            .container { border: none; padding: 0; }
-            @page { size: A4; margin: 20mm; }
-          }
-        </style>
-      </head>
-      <body>
-        <div class="container">
-          <div class="header">
-            <img src="/logo.png" class="logo" alt="Patria Coffee" />
-            <h1>فاتورة مبيعات (نسخة)</h1>
-            <h3>Patria Coffee Beans</h3>
-          </div>
+    // Extract Fees & Discounts
+    const tahnAmount = parseFloat(order.tahn_fee || 0);
+    const tahnWeight = parseFloat(order.tahn_weight || 0);
+    const khidmaAmount = parseFloat(order.khidma_fee || 0);
+    const khidmaWeight = parseFloat(order.khidma_weight || 0);
+    const discountAmount = parseFloat(order.discount_amount || 0);
+    
+    const itemsSubtotal = orderItems.reduce((sum, item) => sum + parseFloat(item.total), 0);
+    const hasExtras = tahnAmount > 0 || khidmaAmount > 0 || discountAmount > 0;
 
-          <div class="info-grid">
-            <div class="info-item">رقم الفاتورة: INV-${order.id}</div>
-            <div class="info-item">التاريخ: ${order.date}</div>
-            <div class="info-item">العميل: ${order.customer_name}</div>
-          </div>
-
-          <table>
-            <thead>
-              <tr>
-                <th style="width: 40%">الصنف</th>
-                <th style="width: 20%">الوزن (كجم)</th>
-                <th style="width: 20%">متوسط السعر</th>
-                <th style="width: 20%">الإجمالي</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${orderItems.map(item => `
-                <tr>
-                  <td>${item.name}</td>
-                  <td>${parseFloat(item.weight).toFixed(3)}</td>
-                  <td>${parseFloat(item.price_per_kg).toFixed(2)}</td>
-                  <td>${parseFloat(item.total).toFixed(2)}</td>
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
-
-          <div class="totals">
-            <div class="total-row final-total">
-              <span>الإجمالي النهائي:</span>
-              <span>${parseFloat(order.total_amount).toFixed(2)}</span>
-            </div>
-            <div class="total-row">
-              <span>المدفوع:</span>
-              <span>${parseFloat(order.paid_amount).toFixed(2)}</span>
-            </div>
-            <div class="total-row">
-              <span>${order.remaining_debt > 0 ? 'المبلغ المتبقي:' : 'حالة الدفع:'}</span>
-              <span>${order.remaining_debt > 0 ? parseFloat(order.remaining_debt).toFixed(2) : 'خالص'}</span>
-            </div>
-          </div>
-
-          <div class="footer">
-            <p>شكراً لتعاملكم معنا</p>
-            <p>Patria Coffee Beans</p>
-          </div>
-        </div>
-        <script>
-          window.onload = function() { window.print(); }
-        </script>
-      </body>
-      </html>
-    `;
-
-    printWindow.document.write(htmlContent);
-    printWindow.document.close();
+    pw.document.write(`<!DOCTYPE html><html dir="rtl" lang="ar"><head><title>فاتورة #${order.id}</title>
+    <style>
+      body{font-family:'Segoe UI',Tahoma,sans-serif;margin:0;padding:20px;color:#000}
+      .container{max-width:210mm;margin:0 auto;border:1px solid #eee;padding:40px;min-height:297mm}
+      .header{text-align:center;margin-bottom:40px;border-bottom:2px solid #000;padding-bottom:20px}
+      .logo{width:100px;filter:grayscale(100%);margin-bottom:15px}
+      .info-grid{display:flex;justify-content:space-between;margin-bottom:30px;border-bottom:1px solid #ccc;padding-bottom:20px}
+      .info-item{font-size:16px;font-weight:bold}
+      table{width:100%;border-collapse:collapse;margin-bottom:30px}
+      th{border-bottom:2px solid #000;padding:10px;text-align:right;font-weight:bold}
+      td{border-bottom:1px solid #eee;padding:10px;text-align:right}
+      .svc-row td{background:#f9f5e7;font-style:italic}
+      .totals{margin-left:auto;width:320px}
+      .total-row{display:flex;justify-content:space-between;padding:8px 0;font-size:16px}
+      .final-total{border-top:2px solid #000;border-bottom:2px solid #000;padding:15px 0;font-weight:900;font-size:20px;margin-top:10px}
+      .footer{text-align:center;margin-top:50px;font-size:12px;color:#555;border-top:1px solid #eee;padding-top:20px}
+      @media print{body{padding:0}.container{border:none;padding:0}@page{size:A4;margin:20mm}}
+    </style></head><body><div class="container">
+      <div class="header">
+        <img src="/logo.png" class="logo" alt="Patria Coffee"/>
+        <h1>فاتورة مبيعات (نسخة)</h1><h3>Patria Coffee Beans</h3>
+      </div>
+      <div class="info-grid">
+        <div class="info-item">رقم الفاتورة: INV-${order.id}</div>
+        <div class="info-item">التاريخ: ${order.date}</div>
+        <div class="info-item">العميل: ${order.customer_name}</div>
+      </div>
+      <table><thead><tr>
+        <th style="width:40%">الصنف</th><th style="width:20%">الوزن (كجم)</th><th style="width:20%">سعر الكيلو</th><th style="width:20%">الإجمالي</th>
+      </tr></thead><tbody>
+        ${orderItems.map(item => `<tr><td>${item.name}</td><td>${parseFloat(item.weight||0).toFixed(3)}</td><td>${parseFloat(item.price_per_kg||0).toFixed(2)}</td><td>${parseFloat(item.total||0).toFixed(2)}</td></tr>`).join('')}
+        ${tahnAmount > 0 ? `<tr class="svc-row"><td>⚙️ طحن${tahnWeight > 0 ? ` (${tahnWeight.toFixed(3)} كجم)` : ''}</td><td>${tahnWeight > 0 ? tahnWeight.toFixed(3) : '-'}</td><td>-</td><td>${tahnAmount.toFixed(2)}</td></tr>` : ''}
+        ${khidmaAmount > 0 ? `<tr class="svc-row"><td>🔧 خدمة${khidmaWeight > 0 ? ` (${khidmaWeight.toFixed(3)} كجم)` : ''}</td><td>${khidmaWeight > 0 ? khidmaWeight.toFixed(3) : '-'}</td><td>-</td><td>${khidmaAmount.toFixed(2)}</td></tr>` : ''}
+      </tbody></table>
+      <div class="totals">
+        ${hasExtras ? `<div class="total-row"><span>المجموع الفرعي:</span><span>${itemsSubtotal.toFixed(2)}</span></div>` : ''}
+        ${discountAmount > 0 ? `<div class="total-row" style="color:#555"><span>قيمة الخصم:</span><span>-${discountAmount.toFixed(2)}</span></div>` : ''}
+        <div class="total-row final-total"><span>الإجمالي النهائي:</span><span>${parseFloat(order.total_amount).toFixed(2)}</span></div>
+        <div class="total-row"><span>المدفوع:</span><span>${parseFloat(order.paid_amount).toFixed(2)}</span></div>
+        <div class="total-row"><span>${order.remaining_debt > 0 ? 'المبلغ المتبقي:' : 'حالة الدفع:'}</span><span>${order.remaining_debt > 0 ? parseFloat(order.remaining_debt).toFixed(2) : 'خالص'}</span></div>
+      </div>
+      <div class="footer"><p>شكراً لتعاملكم معنا</p><p>Patria Coffee Beans</p></div>
+    </div><script>window.onload=function(){window.print()}</script></body></html>`);
+    pw.document.close();
   };
 
   // Stats calculations

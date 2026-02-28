@@ -150,7 +150,8 @@ class SalesOrderSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'customer', 'customer_name', 'date', 'weight_kg', 
             'total_amount', 'total_fifo_cost', 'profit', 'status', 
-            'paid_amount', 'remaining_debt', 'product_type', 'order_items'
+            'paid_amount', 'remaining_debt', 'product_type', 'order_items',
+            'discount_amount', 'tahn_fee', 'tahn_weight', 'khidma_fee', 'khidma_weight'
         ]
 
     def get_remaining_debt(self, obj):

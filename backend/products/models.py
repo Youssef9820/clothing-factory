@@ -205,6 +205,8 @@ class SalesOrder(models.Model):
         ('blended', 'Blended Coffee'),
         ('roasted', 'Roasted Coffee'),
         ('flavor', 'Flavor'),
+        ('طحن', 'خدمة طحن'),
+        ('خدمة', 'خدمة عميل خارجي'),
         ('mixed', 'Mixed Order'),
     ]
 
@@ -221,10 +223,17 @@ class SalesOrder(models.Model):
     price_per_kg = models.DecimalField(max_digits=10, decimal_places=2)
     total_amount = models.DecimalField(max_digits=10, decimal_places=2)
     
-    # FIFO & Accounting Fields
+# FIFO & Accounting Fields
     total_fifo_cost = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     profit = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     discount_amount = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    
+    # New Service Fields
+    tahn_fee = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    tahn_weight = models.DecimalField(max_digits=10, decimal_places=3, default=0)
+    khidma_fee = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    khidma_weight = models.DecimalField(max_digits=10, decimal_places=3, default=0)
+    
     status = models.CharField(max_length=10, choices=PAYMENT_STATUS, default='credit')
 
     @property
