@@ -94,6 +94,7 @@ class RoastedInventory(models.Model):
     total_weight = models.DecimalField(max_digits=10, decimal_places=3, default=0)
     total_value = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     physical_balance = models.DecimalField(max_digits=10, decimal_places=3, default=0)
+    image = models.FileField(upload_to='roasted_images/', null=True, blank=True)
 
     class Meta:
         unique_together = ('coffee_type', 'roast_level')
@@ -193,6 +194,26 @@ class Customer(models.Model):
     def __str__(self):
         return self.name
 
+class RoastedNote(models.Model):
+    roasted_inventory = models.ForeignKey('RoastedInventory', on_delete=models.CASCADE, related_name='notes')
+    title = models.CharField(max_length=200)
+    description = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"{self.roasted_inventory} - {self.title}"
+
+
+class CustomerOpeningBalance(models.Model):
+    customer = models.ForeignKey('Customer', on_delete=models.CASCADE, related_name='opening_balances')
+    month = models.PositiveSmallIntegerField()
+    year = models.PositiveSmallIntegerField()
+    amount = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+
+    class Meta:
+        unique_together = ('customer', 'month', 'year')
+
 class SalesOrder(models.Model):
     PAYMENT_STATUS = [
         ('paid', 'Fully Paid'),
@@ -260,6 +281,42 @@ class SalesOrderBatchUsage(models.Model):
 
     def __str__(self):
         return f"{self.weight_used}kg from Batch {self.batch.id} for Order {self.sales_order.id}"
+
+
+class GreenCoffeeLedgerEntry(models.Model):
+    ENTRY_TYPES = [
+        ('opening', 'Opening Stock'),
+        ('purchase', 'Purchase'),
+        ('roast', 'Roast Consumption'),
+        ('sale', 'Sale Consumption'),
+        ('adjustment', 'Adjustment'),
+    ]
+
+    coffee_type = models.ForeignKey(CoffeeType, on_delete=models.CASCADE, related_name='ledger_entries')
+    batch = models.ForeignKey(Batch, on_delete=models.SET_NULL, null=True, blank=True, related_name='ledger_entries')
+    entry_type = models.CharField(max_length=20, choices=ENTRY_TYPES)
+    date = models.DateField()
+
+    # Positive = stock in, Negative = stock out
+    weight_kg = models.DecimalField(max_digits=10, decimal_places=3)
+
+    # Optional costing snapshot at time of entry
+    unit_cost = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    total_cost = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+
+    roasting_log = models.ForeignKey('RoastingLog', on_delete=models.SET_NULL, null=True, blank=True)
+    sales_order = models.ForeignKey('SalesOrder', on_delete=models.SET_NULL, null=True, blank=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=['coffee_type', 'date']),
+            models.Index(fields=['batch', 'date']),
+        ]
+
+    def __str__(self):
+        return f"{self.coffee_type.name} {self.entry_type} {self.weight_kg}kg on {self.date}"
 
 
 class SalesPayment(models.Model):

@@ -44,19 +44,19 @@ const TotalCosts = ({ lang }) => {
   // Loading State with Skeleton
   if (loading) {
     return (
-      <div className="space-y-8 pb-20">
+      <div className="max-w-7xl mx-auto px-4 py-8 pb-24 space-y-8">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           {[...Array(4)].map((_, i) => (
-            <div key={i} className="bg-gradient-to-br from-gray-200 to-gray-300 h-32 rounded-3xl animate-pulse shadow-lg" />
+            <div key={i} className="bg-black/5 dark:bg-white/10 h-32 rounded-3xl animate-pulse shadow-lg border border-black/10 dark:border-white/10" />
           ))}
         </div>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
           {[...Array(2)].map((_, i) => (
-            <div key={i} className="bg-white h-96 rounded-3xl animate-pulse shadow-lg border" />
+            <div key={i} className="bg-white dark:bg-[#0A0B0D] h-96 rounded-3xl animate-pulse shadow-lg border border-black/10 dark:border-white/10" />
           ))}
         </div>
         <div className="text-center mt-8">
-          <div className="inline-flex items-center gap-3 px-6 py-3 bg-gradient-to-r from-[#556B2F] to-[#6B8E23] rounded-full shadow-xl">
+          <div className="inline-flex items-center gap-3 px-6 py-3 bg-[#556B2F] dark:bg-red-600 rounded-full shadow-xl border border-black/10 dark:border-white/10">
             <div className="w-5 h-5 border-3 border-white border-t-transparent rounded-full animate-spin" />
             <p className="text-white font-bold">
               {lang === 'ar' ? 'جاري تحميل البيانات المالية...' : 'Loading Financial Data...'}
@@ -70,56 +70,58 @@ const TotalCosts = ({ lang }) => {
   // Error State with Retry
   if (error) {
     return (
-      <div className="flex items-center justify-center min-h-[600px] pb-20">
-        <div className="bg-white rounded-3xl shadow-2xl border-2 border-red-100 p-10 max-w-md w-full text-center space-y-6">
-          <div className="w-20 h-20 bg-red-100 rounded-full flex items-center justify-center mx-auto">
-            <i className="fa-solid fa-triangle-exclamation text-4xl text-red-600"></i>
-          </div>
-          
-          <div>
-            <h3 className="text-2xl font-black text-gray-900 mb-2">
-              {lang === 'ar' ? 'عذراً، حدث خطأ' : 'Oops! Something went wrong'}
-            </h3>
-            <p className="text-gray-600 font-medium">
-              {error.message}
-            </p>
-            {error.status && (
-              <p className="text-sm text-gray-400 mt-2">
-                {lang === 'ar' ? 'رمز الخطأ:' : 'Error Code:'} {error.status}
-              </p>
-            )}
-          </div>
-
-          <button
-            onClick={handleRetry}
-            disabled={retrying}
-            className="w-full bg-gradient-to-r from-[#556B2F] to-[#6B8E23] hover:from-[#6B8E23] hover:to-[#556B2F] text-white font-bold py-4 px-6 rounded-2xl shadow-lg hover:shadow-xl transform hover:scale-105 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none flex items-center justify-center gap-3"
-          >
-            {retrying ? (
-              <>
-                <div className="w-5 h-5 border-3 border-white border-t-transparent rounded-full animate-spin" />
-                <span>{lang === 'ar' ? 'جاري إعادة المحاولة...' : 'Retrying...'}</span>
-              </>
-            ) : (
-              <>
-                <i className="fa-solid fa-rotate-right"></i>
-                <span>{lang === 'ar' ? 'إعادة المحاولة' : 'Try Again'}</span>
-              </>
-            )}
-          </button>
-
-          {error.isNetworkError && (
-            <div className="bg-amber-50 border border-amber-200 rounded-xl p-4">
-              <p className="text-sm text-amber-800 flex items-center gap-2">
-                <i className="fa-solid fa-wifi text-amber-600"></i>
-                <span>
-                  {lang === 'ar' 
-                    ? 'تحقق من اتصالك بالإنترنت' 
-                    : 'Please check your internet connection'}
-                </span>
-              </p>
+      <div className="max-w-7xl mx-auto px-4 py-8 pb-24">
+        <div className="flex items-center justify-center min-h-[600px]">
+          <div className="bg-white dark:bg-[#0A0B0D] rounded-3xl shadow-2xl border border-black/10 dark:border-white/10 p-10 max-w-md w-full text-center space-y-6">
+            <div className="w-20 h-20 bg-red-500/15 rounded-full flex items-center justify-center mx-auto border border-red-500/20">
+              <i className="fa-solid fa-triangle-exclamation text-4xl text-red-600 dark:text-red-400"></i>
             </div>
-          )}
+            
+            <div>
+              <h3 className="text-2xl font-black text-gray-900 dark:text-white mb-2">
+                {lang === 'ar' ? 'عذراً، حدث خطأ' : 'Oops! Something went wrong'}
+              </h3>
+              <p className="text-gray-600 dark:text-white/70 font-medium">
+                {error.message}
+              </p>
+              {error.status && (
+                <p className="text-sm text-gray-400 dark:text-white/50 mt-2">
+                  {lang === 'ar' ? 'رمز الخطأ:' : 'Error Code:'} {error.status}
+                </p>
+              )}
+            </div>
+
+            <button
+              onClick={handleRetry}
+              disabled={retrying}
+              className="w-full bg-[#556B2F] dark:bg-red-600 hover:bg-[#4A5F29] dark:hover:bg-red-700 text-white font-bold py-4 px-6 rounded-2xl shadow-lg hover:shadow-xl transform hover:scale-105 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none flex items-center justify-center gap-3 border border-black/10 dark:border-white/10"
+            >
+              {retrying ? (
+                <>
+                  <div className="w-5 h-5 border-3 border-white border-t-transparent rounded-full animate-spin" />
+                  <span>{lang === 'ar' ? 'جاري إعادة المحاولة...' : 'Retrying...'}</span>
+                </>
+              ) : (
+                <>
+                  <i className="fa-solid fa-rotate-right"></i>
+                  <span>{lang === 'ar' ? 'إعادة المحاولة' : 'Try Again'}</span>
+                </>
+              )}
+            </button>
+
+            {error.isNetworkError && (
+              <div className="bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 rounded-xl p-4">
+                <p className="text-sm text-amber-800 dark:text-amber-200 flex items-center gap-2">
+                  <i className="fa-solid fa-wifi text-amber-600 dark:text-amber-300"></i>
+                  <span>
+                    {lang === 'ar' 
+                      ? 'تحقق من اتصالك بالإنترنت' 
+                      : 'Please check your internet connection'}
+                  </span>
+                </p>
+              </div>
+            )}
+          </div>
         </div>
       </div>
     );
@@ -128,28 +130,30 @@ const TotalCosts = ({ lang }) => {
   // Data validation
   if (!data?.summary || !data?.monthly_stats || !data?.transactions) {
     return (
-      <div className="flex items-center justify-center min-h-[600px] pb-20">
-        <div className="bg-white rounded-3xl shadow-2xl border p-10 max-w-md w-full text-center space-y-6">
-          <div className="w-20 h-20 bg-gray-100 rounded-full flex items-center justify-center mx-auto">
-            <i className="fa-solid fa-database text-4xl text-gray-400"></i>
+      <div className="max-w-7xl mx-auto px-4 py-8 pb-24">
+        <div className="flex items-center justify-center min-h-[600px]">
+          <div className="bg-white dark:bg-[#0A0B0D] rounded-3xl shadow-2xl border border-black/10 dark:border-white/10 p-10 max-w-md w-full text-center space-y-6">
+            <div className="w-20 h-20 bg-black/5 dark:bg-white/10 rounded-full flex items-center justify-center mx-auto border border-black/10 dark:border-white/10">
+              <i className="fa-solid fa-database text-4xl text-gray-400 dark:text-white/40"></i>
+            </div>
+            <div>
+              <h3 className="text-2xl font-black text-gray-900 dark:text-white mb-2">
+                {lang === 'ar' ? 'لا توجد بيانات' : 'No Data Available'}
+              </h3>
+              <p className="text-gray-600 dark:text-white/70">
+                {lang === 'ar' 
+                  ? 'لم يتم العثور على بيانات مالية لعرضها' 
+                  : 'No financial data found to display'}
+              </p>
+            </div>
+            <button
+              onClick={handleRetry}
+              className="w-full bg-[#556B2F] dark:bg-red-600 hover:bg-[#4A5F29] dark:hover:bg-red-700 text-white font-bold py-4 px-6 rounded-2xl shadow-lg hover:shadow-xl transform hover:scale-105 transition-all duration-300 flex items-center justify-center gap-3 border border-black/10 dark:border-white/10"
+            >
+              <i className="fa-solid fa-rotate-right"></i>
+              <span>{lang === 'ar' ? 'تحديث' : 'Refresh'}</span>
+            </button>
           </div>
-          <div>
-            <h3 className="text-2xl font-black text-gray-900 mb-2">
-              {lang === 'ar' ? 'لا توجد بيانات' : 'No Data Available'}
-            </h3>
-            <p className="text-gray-600">
-              {lang === 'ar' 
-                ? 'لم يتم العثور على بيانات مالية لعرضها' 
-                : 'No financial data found to display'}
-            </p>
-          </div>
-          <button
-            onClick={handleRetry}
-            className="w-full bg-gradient-to-r from-gray-600 to-gray-700 hover:from-gray-700 hover:to-gray-600 text-white font-bold py-4 px-6 rounded-2xl shadow-lg hover:shadow-xl transform hover:scale-105 transition-all duration-300 flex items-center justify-center gap-3"
-          >
-            <i className="fa-solid fa-rotate-right"></i>
-            <span>{lang === 'ar' ? 'تحديث' : 'Refresh'}</span>
-          </button>
         </div>
       </div>
     );
@@ -164,25 +168,32 @@ const TotalCosts = ({ lang }) => {
   ].sort((a, b) => new Date(b.date) - new Date(a.date));
 
   return (
-    <div className="space-y-8 total-costs-container pb-20">
+    <div className="max-w-7xl mx-auto px-4 py-8 pb-24 space-y-8 total-costs-container">
       {/* Header with Refresh Button */}
-      <div className="flex justify-between items-center mb-4">
-        <h2 className="text-3xl font-black text-gray-900 flex items-center gap-3">
-          <div className="w-12 h-12 bg-gradient-to-br from-[#556B2F] to-[#6B8E23] rounded-2xl flex items-center justify-center shadow-lg">
-            <i className="fa-solid fa-chart-line text-white text-xl"></i>
+      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6">
+        <div className="space-y-2">
+          <div className="flex items-center gap-4">
+            <h2 className="text-4xl sm:text-5xl font-black text-[#1D1510] dark:text-white tracking-tight flex items-center gap-3">
+              <span className="bg-[#556B2F] dark:bg-red-600 text-white p-3 rounded-2xl shadow-lg border border-black/10 dark:border-white/10">
+                <i className="fa-solid fa-chart-line text-xl"></i>
+              </span>
+              {lang === 'ar' ? 'لوحة التحكم المالية' : 'Financial Dashboard'}
+            </h2>
           </div>
-          {lang === 'ar' ? 'لوحة التحكم المالية' : 'Financial Dashboard'}
-        </h2>
+          <p className="text-[#5A4B41] dark:text-white/60 font-bold">
+            {lang === 'ar' ? 'ملخص سريع للمبيعات والأرباح وحركة السيولة' : 'Quick overview of sales, profit, and cashflow'}
+          </p>
+        </div>
         <button
           onClick={handleRetry}
-          className="bg-white hover:bg-gray-50 border-2 border-gray-200 text-gray-700 font-bold py-3 px-6 rounded-xl shadow-md hover:shadow-lg transform hover:scale-105 transition-all duration-300 flex items-center gap-2"
+          className="bg-[#FBF8F1] dark:bg-white/5 hover:bg-white dark:hover:bg-white/10 border border-black/10 dark:border-white/10 text-[#1D1510] dark:text-white font-bold py-3 px-6 rounded-2xl shadow-md hover:shadow-lg transform hover:scale-105 transition-all duration-300 flex items-center gap-2"
         >
-          <i className="fa-solid fa-rotate-right text-[#556B2F]"></i>
+          <i className="fa-solid fa-rotate-right text-[#556B2F] dark:text-red-400"></i>
           <span className="hidden sm:inline">{lang === 'ar' ? 'تحديث' : 'Refresh'}</span>
         </button>
       </div>
 
-{/* 1. TOP LEVEL STATS */}
+      {/* 1. TOP LEVEL STATS */}
       {/* Using grid-cols-3 to fit 5 cards nicely (3 top, 2 bottom) */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         
@@ -229,15 +240,15 @@ const TotalCosts = ({ lang }) => {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
         {/* 2. MONTHLY PERFORMANCE */}
-        <div className="bg-white p-8 rounded-3xl shadow-xl border-2 border-gray-100 hover:shadow-2xl transition-shadow duration-300">
+        <div className="bg-[#FBF8F1] dark:bg-[#0A0B0D] p-8 rounded-3xl shadow-xl border border-black/10 dark:border-white/10 hover:shadow-2xl transition-shadow duration-300">
           <div className="flex items-center justify-between mb-6">
             <h3 className="font-black text-2xl flex items-center gap-3">
-              <div className="w-10 h-10 bg-gradient-to-br from-[#556B2F] to-[#6B8E23] rounded-xl flex items-center justify-center shadow-md">
+              <div className="w-10 h-10 bg-[#556B2F] dark:bg-red-600 rounded-xl flex items-center justify-center shadow-md border border-black/10 dark:border-white/10">
                 <i className="fa-solid fa-calendar-check text-white"></i>
               </div>
-              {lang === 'ar' ? 'الأداء الشهري' : 'Monthly Performance'}
+              <span className="text-[#1D1510] dark:text-white">{lang === 'ar' ? 'الأداء الشهري' : 'Monthly Performance'}</span>
             </h3>
-            <span className="text-xs font-bold text-gray-400 bg-gray-100 px-3 py-1 rounded-full">
+            <span className="text-xs font-bold text-gray-500 dark:text-white/60 bg-black/5 dark:bg-white/10 px-3 py-1 rounded-full border border-black/10 dark:border-white/10">
               {monthly_stats?.length || 0} {lang === 'ar' ? 'أشهر' : 'months'}
             </span>
           </div>
@@ -247,30 +258,30 @@ const TotalCosts = ({ lang }) => {
               monthly_stats.map((m, i) => (
                 <div 
                   key={i} 
-                  className="group flex justify-between items-center p-5 bg-gradient-to-r from-gray-50 to-white hover:from-[#556B2F]/5 hover:to-[#6B8E23]/5 rounded-2xl border-2 border-gray-100 hover:border-[#556B2F]/30 transition-all duration-300 shadow-sm hover:shadow-md"
+                  className="group flex justify-between items-center p-5 bg-white/70 dark:bg-white/5 hover:bg-white dark:hover:bg-white/10 rounded-2xl border border-black/10 dark:border-white/10 transition-all duration-300 shadow-sm hover:shadow-md"
                 >
                   <div className="flex items-center gap-4">
-                    <div className="w-12 h-12 bg-gradient-to-br from-gray-100 to-gray-200 group-hover:from-[#556B2F]/20 group-hover:to-[#6B8E23]/20 rounded-xl flex items-center justify-center transition-all duration-300">
-                      <i className="fa-solid fa-calendar text-gray-600 group-hover:text-[#556B2F]"></i>
+                    <div className="w-12 h-12 bg-black/5 dark:bg-white/10 rounded-xl flex items-center justify-center transition-all duration-300 border border-black/10 dark:border-white/10">
+                      <i className="fa-solid fa-calendar text-[#556B2F] dark:text-red-400"></i>
                     </div>
                     <div>
-                      <p className="font-black text-[#3E2723] text-lg">
+                      <p className="font-black text-[#1D1510] dark:text-white text-lg">
                         {new Date(m.month).toLocaleDateString(
                           lang === 'ar' ? 'ar-EG' : 'en-US', 
                           { month: 'long', year: 'numeric' }
                         )}
                       </p>
-                      <p className="text-xs text-gray-500 font-semibold mt-1">
+                      <p className="text-xs text-[#5A4B41] dark:text-white/60 font-semibold mt-1">
                         {lang === 'ar' ? 'المبيعات:' : 'Revenue:'} 
-                        <span className="text-blue-600 ml-1">{(m.revenue || 0).toFixed(2)} EGP</span>
+                        <span className="text-blue-600 dark:text-blue-300 ml-1">{(m.revenue || 0).toFixed(2)} EGP</span>
                       </p>
                     </div>
                   </div>
                   <div className="text-right">
-                    <p className="text-2xl font-black text-[#556B2F]">
+                    <p className="text-2xl font-black text-[#556B2F] dark:text-green-300">
                       +{(m.profit || 0).toFixed(2)}
                     </p>
-                    <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mt-1">
+                    <p className="text-[10px] font-bold text-gray-400 dark:text-white/40 uppercase tracking-widest mt-1">
                       {lang === 'ar' ? 'صافي الربح' : 'Net Profit'}
                     </p>
                   </div>
@@ -288,15 +299,15 @@ const TotalCosts = ({ lang }) => {
         </div>
 
         {/* 3. CASH FLOW LOG */}
-        <div className="bg-white p-8 rounded-3xl shadow-xl border-2 border-gray-100 hover:shadow-2xl transition-shadow duration-300 overflow-hidden">
+        <div className="bg-[#FBF8F1] dark:bg-[#0A0B0D] p-8 rounded-3xl shadow-xl border border-black/10 dark:border-white/10 hover:shadow-2xl transition-shadow duration-300 overflow-hidden">
           <div className="flex items-center justify-between mb-6">
             <h3 className="font-black text-2xl flex items-center gap-3">
-              <div className="w-10 h-10 bg-gradient-to-br from-[#3E2723] to-[#4E342E] rounded-xl flex items-center justify-center shadow-md">
+              <div className="w-10 h-10 bg-[#3E2723] dark:bg-white/10 rounded-xl flex items-center justify-center shadow-md border border-black/10 dark:border-white/10">
                 <i className="fa-solid fa-money-bill-transfer text-white"></i>
               </div>
-              {lang === 'ar' ? 'حركة السيولة النقدية' : 'Cash Flow Log'}
+              <span className="text-[#1D1510] dark:text-white">{lang === 'ar' ? 'حركة السيولة النقدية' : 'Cash Flow Log'}</span>
             </h3>
-            <span className="text-xs font-bold text-gray-400 bg-gray-100 px-3 py-1 rounded-full">
+            <span className="text-xs font-bold text-gray-500 dark:text-white/60 bg-black/5 dark:bg-white/10 px-3 py-1 rounded-full border border-black/10 dark:border-white/10">
               {allTransactions.length} {lang === 'ar' ? 'معاملات' : 'transactions'}
             </span>
           </div>
@@ -306,25 +317,23 @@ const TotalCosts = ({ lang }) => {
               allTransactions.map((t, i) => (
                 <div 
                   key={i} 
-                  className={`group flex justify-between items-center p-4 rounded-2xl border-l-4 shadow-sm hover:shadow-md transition-all duration-300 ${
-                    t.type === 'in' 
-                      ? 'border-green-500 bg-gradient-to-r from-green-50/70 to-white hover:from-green-50 hover:to-green-50/30' 
-                      : 'border-red-500 bg-gradient-to-r from-red-50/70 to-white hover:from-red-50 hover:to-red-50/30'
+                  className={`group flex justify-between items-center p-4 rounded-2xl border-l-4 shadow-sm hover:shadow-md transition-all duration-300 bg-white/70 dark:bg-white/5 hover:bg-white dark:hover:bg-white/10 border border-black/10 dark:border-white/10 ${
+                    t.type === 'in' ? 'border-l-green-500' : 'border-l-red-500'
                   }`}
                 >
                   <div className="flex items-center gap-3">
                     <div className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all duration-300 ${
                       t.type === 'in' 
-                        ? 'bg-green-100 group-hover:bg-green-200' 
-                        : 'bg-red-100 group-hover:bg-red-200'
+                        ? 'bg-green-500/15 border border-green-500/20' 
+                        : 'bg-red-500/15 border border-red-500/20'
                     }`}>
                       <i className={`fa-solid ${t.type === 'in' ? 'fa-arrow-down' : 'fa-arrow-up'} ${
-                        t.type === 'in' ? 'text-green-600' : 'text-red-600'
+                        t.type === 'in' ? 'text-green-600 dark:text-green-300' : 'text-red-600 dark:text-red-300'
                       }`}></i>
                     </div>
                     <div>
-                      <p className="text-[11px] text-gray-500 font-semibold">{t.date}</p>
-                      <p className="font-bold text-sm text-gray-900 mt-0.5">
+                      <p className="text-[11px] text-gray-500 dark:text-white/50 font-semibold">{t.date}</p>
+                      <p className="font-bold text-sm text-gray-900 dark:text-white mt-0.5">
                         {t.sales_order__customer__name || 
                          t.batch__coffee_type__name || 
                          t.batch__flavor_type__name || 
@@ -332,7 +341,7 @@ const TotalCosts = ({ lang }) => {
                       </p>
                     </div>
                   </div>
-                  <p className={`font-black text-lg ${t.type === 'in' ? 'text-green-700' : 'text-red-700'}`}>
+                  <p className={`font-black text-lg ${t.type === 'in' ? 'text-green-700 dark:text-green-300' : 'text-red-700 dark:text-red-300'}`}>
                     {t.type === 'in' ? '+' : '-'}{parseFloat(t.amount || 0).toFixed(2)}
                     <span className="text-xs ml-1 font-semibold opacity-70">EGP</span>
                   </p>

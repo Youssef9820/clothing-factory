@@ -96,6 +96,10 @@
   transform: translateY(-1px);
 }
 
+.dark .table-row-hover:hover {
+  background-color: rgba(255, 255, 255, 0.06);
+}
+
 /* Button Hover Effects */
 .btn-scale-hover {
   transition: transform 0.2s ease, box-shadow 0.2s ease;
@@ -196,13 +200,15 @@
 
 .input-focus:focus {
   border-color: #556B2F;
-  ring: 2px;
-  ring-color: rgba(85, 107, 47, 0.2);
 }
 
 /* Expanded Order Panel */
 .expanded-panel {
   background: linear-gradient(135deg, #f9fafb 0%, #eff6ff 100%);
+}
+
+.dark .expanded-panel {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0.02) 100%);
 }
 
 /* Print Styles */
@@ -220,4 +226,25 @@
     size: A4;
     margin: 20mm;
   }
+}
+
+.dark select option {
+  background-color: #1a1b1e;
+  color: #ffffff;
+}
+
+.dark select option:checked {
+  background-color: #2a2b2e;
+}
+
+.dark .custom-scrollbar::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.dark .custom-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.dark .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.28);
 }

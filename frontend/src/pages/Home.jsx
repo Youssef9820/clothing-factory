@@ -143,17 +143,17 @@ const Home = ({ lang }) => {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-gradient-to-br from-gray-50 to-gray-100">
+      <div className="flex items-center justify-center min-h-screen bg-[#F7F3EA] dark:bg-[#07080A]">
         <div className="text-center space-y-6">
           <div className="relative">
-            <div className="w-24 h-24 border-8 border-gray-200 border-t-[#556B2F] rounded-full animate-spin mx-auto"></div>
+            <div className="w-24 h-24 border-8 border-black/10 dark:border-white/10 border-t-[#556B2F] dark:border-t-red-500 rounded-full animate-spin mx-auto"></div>
             <div className="absolute inset-0 flex items-center justify-center">
-              <i className="fas fa-coffee text-3xl text-[#3E2723] animate-pulse"></i>
+              <i className="fas fa-coffee text-3xl text-[#1D1510] dark:text-white animate-pulse"></i>
             </div>
           </div>
           <div className="space-y-2">
-            <p className="text-2xl font-black text-[#3E2723] tracking-wider">PATRIA COFFEE</p>
-            <p className="text-sm text-gray-500 uppercase tracking-widest">Loading Dashboard...</p>
+            <p className="text-2xl font-black text-[#1D1510] dark:text-white tracking-wider">PATRIA COFFEE</p>
+            <p className="text-sm text-[#5A4B41] dark:text-white/60 uppercase tracking-widest">Loading Dashboard...</p>
           </div>
         </div>
       </div>
@@ -162,21 +162,21 @@ const Home = ({ lang }) => {
   
   if (error || !stats) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-gradient-to-br from-red-50 to-red-100 p-4">
-        <div className="max-w-md w-full bg-white rounded-3xl shadow-2xl p-8 border-2 border-red-200">
+      <div className="flex items-center justify-center min-h-screen bg-[#F7F3EA] dark:bg-[#07080A] p-4">
+        <div className="max-w-md w-full bg-[#FBF8F1] dark:bg-[#0A0B0D] rounded-3xl shadow-2xl p-8 border border-black/10 dark:border-white/10">
           <div className="text-center space-y-6">
-            <div className="bg-red-100 w-20 h-20 rounded-full flex items-center justify-center mx-auto">
-              <i className="fas fa-exclamation-triangle text-4xl text-red-600"></i>
+            <div className="bg-red-500/15 w-20 h-20 rounded-full flex items-center justify-center mx-auto border border-red-500/20">
+              <i className="fas fa-exclamation-triangle text-4xl text-red-500"></i>
             </div>
             <div>
-              <h2 className="text-2xl font-black text-red-700 mb-2">
+              <h2 className="text-2xl font-black text-[#1D1510] dark:text-white mb-2">
                 {lang === 'ar' ? 'خطأ في التحميل' : 'Loading Error'}
               </h2>
-              <p className="text-gray-600">{error || (lang === 'ar' ? 'خطأ غير معروف' : 'Unknown error')}</p>
+              <p className="text-[#5A4B41] dark:text-white/70">{error || (lang === 'ar' ? 'خطأ غير معروف' : 'Unknown error')}</p>
             </div>
             <button
               onClick={handleRefresh}
-              className="w-full bg-gradient-to-r from-red-600 to-red-700 text-white py-3 px-6 rounded-xl font-bold hover:from-red-700 hover:to-red-800 transition-all transform hover:scale-105 shadow-lg"
+              className="w-full bg-[#556B2F] dark:bg-red-600 text-white py-3 px-6 rounded-xl font-bold hover:bg-[#4A5F29] dark:hover:bg-red-700 transition-all shadow-lg"
             >
               <i className="fas fa-redo mr-2"></i>
               {lang === 'ar' ? 'إعادة المحاولة' : 'Try Again'}
@@ -184,7 +184,7 @@ const Home = ({ lang }) => {
           </div>
         </div>
       </div>
-  );
+    );
   }
 
   return (
@@ -210,23 +210,23 @@ const Home = ({ lang }) => {
         <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6">
           <div className="space-y-2">
             <div className="flex items-center gap-4">
-              <h1 className="text-5xl font-black bg-gradient-to-r from-[#3E2723] to-[#556B2F] bg-clip-text text-transparent">
+              <h1 className="text-5xl font-black text-[#1D1510] dark:text-white tracking-tight">
                 {lang === 'ar' ? 'أهلاً بك' : 'Welcome Back'}
               </h1>
               <button
                 onClick={handleRefresh}
                 disabled={refreshing}
-                className="group bg-white hover:bg-gray-50 p-3 rounded-full shadow-md border-2 border-gray-200 hover:border-[#556B2F] transition-all"
+                className="group bg-[#FBF8F1] dark:bg-white/5 hover:bg-white dark:hover:bg-white/10 p-3 rounded-full shadow-md border border-black/10 dark:border-white/10 transition-all"
                 title={lang === 'ar' ? 'تحديث' : 'Refresh'}
               >
-                <i className={`fas fa-sync-alt text-gray-600 group-hover:text-[#556B2F] transition-colors ${refreshing ? 'animate-spin' : ''}`}></i>
+                <i className={`fas fa-sync-alt text-[#1D1510]/70 dark:text-white/80 group-hover:text-[#556B2F] dark:group-hover:text-red-500 transition-colors ${refreshing ? 'animate-spin' : ''}`}></i>
               </button>
             </div>
-            <p className="text-gray-500 font-medium flex items-center gap-2">
-              <i className="fas fa-chart-line text-[#556B2F]"></i>
+            <p className="text-[#5A4B41] dark:text-white/70 font-medium flex items-center gap-2">
+              <i className="fas fa-chart-line text-[#556B2F] dark:text-red-500"></i>
               {lang === 'ar' ? 'ملخص اليوم' : "Today's Summary"}
             </p>
-            <p className="text-sm text-gray-400">
+            <p className="text-sm text-[#6B5B51] dark:text-white/50">
               <i className="far fa-clock mr-2"></i>
               {new Date().toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-US', { 
                 weekday: 'long', 
@@ -243,15 +243,15 @@ const Home = ({ lang }) => {
             <button 
               onClick={handleBackup} 
               disabled={backingUp}
-              className="group bg-blue-600 text-white px-6 py-4 rounded-2xl font-black hover:bg-blue-700 shadow-xl hover:shadow-2xl transition-all transform hover:scale-105 flex items-center gap-3"
+              className="group bg-[#FBF8F1] dark:bg-white/5 text-[#1D1510] dark:text-white px-6 py-4 rounded-2xl font-black hover:bg-white dark:hover:bg-white/10 shadow-xl hover:shadow-2xl transition-all border border-black/10 dark:border-white/10 flex items-center gap-3"
             >
-              {backingUp ? <i className="fas fa-spinner fa-spin text-xl"></i> : <i className="fas fa-cloud-download-alt text-xl"></i>}
+              {backingUp ? <i className="fas fa-spinner fa-spin text-xl text-[#556B2F] dark:text-red-500"></i> : <i className="fas fa-cloud-download-alt text-xl text-[#556B2F] dark:text-red-500"></i>}
               <span>{lang === 'ar' ? 'نسخ احتياطي' : 'Backup'}</span>
             </button>
 
             <Link 
               to="/new-sale" 
-              className="group bg-gradient-to-r from-[#556B2F] to-green-600 text-white px-8 py-4 rounded-2xl font-black hover:from-green-600 hover:to-[#556B2F] shadow-xl hover:shadow-2xl transition-all transform hover:scale-105 flex items-center gap-3"
+              className="group bg-[#556B2F] dark:bg-red-600 text-white px-8 py-4 rounded-2xl font-black hover:bg-[#4A5F29] dark:hover:bg-red-700 shadow-xl hover:shadow-2xl transition-all transform hover:scale-[1.02] flex items-center gap-3"
             >
               <i className="fas fa-plus-circle text-xl"></i>
               <span>{lang === 'ar' ? 'بيع جديد' : 'New Sale'}</span>
@@ -262,85 +262,81 @@ const Home = ({ lang }) => {
         {/* Stats Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           {/* Net Profit Card */}
-          <div className="group relative bg-gradient-to-br from-green-500 to-emerald-600 p-8 rounded-3xl shadow-xl hover:shadow-2xl transition-all transform hover:scale-105 overflow-hidden">
-            <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full -mr-16 -mt-16"></div>
-            <div className="absolute bottom-0 left-0 w-24 h-24 bg-white/10 rounded-full -ml-12 -mb-12"></div>
+          <div className="group relative bg-white dark:bg-[#0A0B0D] p-8 rounded-3xl shadow-xl hover:shadow-2xl transition-all border border-black/10 dark:border-white/10 overflow-hidden">
+            <div className="absolute inset-0 bg-gradient-to-br from-[#556B2F]/10 dark:from-red-500/10 via-transparent to-transparent"></div>
             <div className="relative">
               <div className="flex items-center justify-between mb-4">
-                <div className="bg-white/20 p-3 rounded-xl backdrop-blur-sm">
-                  <i className="fas fa-chart-line text-white text-2xl"></i>
+                <div className="bg-[#556B2F]/15 dark:bg-red-500/15 p-3 rounded-xl backdrop-blur-sm border border-[#556B2F]/20 dark:border-red-500/20">
+                  <i className="fas fa-chart-line text-[#556B2F] dark:text-red-500 text-2xl"></i>
                 </div>
-                <i className="fas fa-arrow-up text-white/50 text-sm"></i>
+                <i className="fas fa-arrow-up text-neutral-400 dark:text-white/30 text-sm"></i>
               </div>
-              <p className="text-xs font-bold text-white/80 uppercase tracking-wider mb-2">
+              <p className="text-xs font-bold text-neutral-500 dark:text-white/60 uppercase tracking-wider mb-2">
                 {lang === 'ar' ? 'صافي الأرباح' : 'Net Profit'}
               </p>
-              <p className="text-4xl font-black text-white">
+              <p className="text-4xl font-black text-[#1D1510] dark:text-white">
                 {stats.profit.toFixed(2)}
-                <span className="text-lg ml-2 font-medium">EGP</span>
+                <span className="text-lg ml-2 font-medium text-neutral-500 dark:text-white/60">EGP</span>
               </p>
             </div>
           </div>
 
           {/* Customer Debt Card */}
-          <div className="group relative bg-gradient-to-br from-blue-500 to-blue-600 p-8 rounded-3xl shadow-xl hover:shadow-2xl transition-all transform hover:scale-105 overflow-hidden">
-            <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full -mr-16 -mt-16"></div>
-            <div className="absolute bottom-0 left-0 w-24 h-24 bg-white/10 rounded-full -ml-12 -mb-12"></div>
+          <div className="group relative bg-white dark:bg-[#0A0B0D] p-8 rounded-3xl shadow-xl hover:shadow-2xl transition-all border border-black/10 dark:border-white/10 overflow-hidden">
+            <div className="absolute inset-0 bg-gradient-to-br from-white/10 via-transparent to-transparent dark:from-white/5"></div>
             <div className="relative">
               <div className="flex items-center justify-between mb-4">
-                <div className="bg-white/20 p-3 rounded-xl backdrop-blur-sm">
-                  <i className="fas fa-users text-white text-2xl"></i>
+                <div className="bg-white/10 p-3 rounded-xl backdrop-blur-sm border border-black/10 dark:border-white/10">
+                  <i className="fas fa-users text-[#1D1510] dark:text-white text-2xl"></i>
                 </div>
-                <i className="fas fa-exclamation-circle text-white/50 text-sm"></i>
+                <i className="fas fa-exclamation-circle text-neutral-400 dark:text-white/30 text-sm"></i>
               </div>
-              <p className="text-xs font-bold text-white/80 uppercase tracking-wider mb-2">
+              <p className="text-xs font-bold text-neutral-500 dark:text-white/60 uppercase tracking-wider mb-2">
                 {lang === 'ar' ? 'مديونية العملاء' : 'Customer Debt'}
               </p>
-              <p className="text-4xl font-black text-white">
+              <p className="text-4xl font-black text-[#1D1510] dark:text-white">
                 {stats.customer_debt.toFixed(2)}
-                <span className="text-lg ml-2 font-medium">EGP</span>
+                <span className="text-lg ml-2 font-medium text-neutral-500 dark:text-white/60">EGP</span>
               </p>
             </div>
           </div>
 
           {/* Supplier Debt Card */}
-          <div className="group relative bg-gradient-to-br from-red-500 to-red-600 p-8 rounded-3xl shadow-xl hover:shadow-2xl transition-all transform hover:scale-105 overflow-hidden">
-            <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full -mr-16 -mt-16"></div>
-            <div className="absolute bottom-0 left-0 w-24 h-24 bg-white/10 rounded-full -ml-12 -mb-12"></div>
+          <div className="group relative bg-white dark:bg-[#0A0B0D] p-8 rounded-3xl shadow-xl hover:shadow-2xl transition-all border border-black/10 dark:border-white/10 overflow-hidden">
+            <div className="absolute inset-0 bg-gradient-to-br from-[#556B2F]/10 dark:from-red-500/10 via-transparent to-transparent"></div>
             <div className="relative">
               <div className="flex items-center justify-between mb-4">
-                <div className="bg-white/20 p-3 rounded-xl backdrop-blur-sm">
-                  <i className="fas fa-truck text-white text-2xl"></i>
+                <div className="bg-[#556B2F]/15 dark:bg-red-500/15 p-3 rounded-xl backdrop-blur-sm border border-[#556B2F]/20 dark:border-red-500/20">
+                  <i className="fas fa-truck text-[#556B2F] dark:text-red-500 text-2xl"></i>
                 </div>
-                <i className="fas fa-arrow-down text-white/50 text-sm"></i>
+                <i className="fas fa-arrow-down text-neutral-400 dark:text-white/30 text-sm"></i>
               </div>
-              <p className="text-xs font-bold text-white/80 uppercase tracking-wider mb-2">
+              <p className="text-xs font-bold text-neutral-500 dark:text-white/60 uppercase tracking-wider mb-2">
                 {lang === 'ar' ? 'ديون الموردين' : 'Supplier Debt'}
               </p>
-              <p className="text-4xl font-black text-white">
+              <p className="text-4xl font-black text-[#1D1510] dark:text-white">
                 {stats.supplier_debt.toFixed(2)}
-                <span className="text-lg ml-2 font-medium">EGP</span>
+                <span className="text-lg ml-2 font-medium text-neutral-500 dark:text-white/60">EGP</span>
               </p>
             </div>
           </div>
 
           {/* Total Revenue Card */}
-          <div className="group relative bg-gradient-to-br from-[#3E2723] to-[#2d1c19] p-8 rounded-3xl shadow-xl hover:shadow-2xl transition-all transform hover:scale-105 overflow-hidden">
-            <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full -mr-16 -mt-16"></div>
-            <div className="absolute bottom-0 left-0 w-24 h-24 bg-white/10 rounded-full -ml-12 -mb-12"></div>
+          <div className="group relative bg-white dark:bg-[#0A0B0D] p-8 rounded-3xl shadow-xl hover:shadow-2xl transition-all border border-black/10 dark:border-white/10 overflow-hidden">
+            <div className="absolute inset-0 bg-gradient-to-br from-white/10 via-transparent to-transparent dark:from-white/5"></div>
             <div className="relative">
               <div className="flex items-center justify-between mb-4">
-                <div className="bg-white/20 p-3 rounded-xl backdrop-blur-sm">
-                  <i className="fas fa-dollar-sign text-white text-2xl"></i>
+                <div className="bg-white/10 p-3 rounded-xl backdrop-blur-sm border border-black/10 dark:border-white/10">
+                  <i className="fas fa-dollar-sign text-[#1D1510] dark:text-white text-2xl"></i>
                 </div>
-                <i className="fas fa-star text-yellow-400 text-sm"></i>
+                <i className="fas fa-star text-[#556B2F] dark:text-red-500 text-sm"></i>
               </div>
-              <p className="text-xs font-bold text-white/80 uppercase tracking-wider mb-2">
+              <p className="text-xs font-bold text-neutral-500 dark:text-white/60 uppercase tracking-wider mb-2">
                 {lang === 'ar' ? 'إجمالي المبيعات' : 'Total Revenue'}
               </p>
-              <p className="text-4xl font-black text-white">
+              <p className="text-4xl font-black text-[#1D1510] dark:text-white">
                 {stats.revenue.toFixed(2)}
-                <span className="text-lg ml-2 font-medium">EGP</span>
+                <span className="text-lg ml-2 font-medium text-neutral-500 dark:text-white/60">EGP</span>
               </p>
             </div>
           </div>
@@ -348,8 +344,8 @@ const Home = ({ lang }) => {
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           {/* Recent Sales Table */}
-          <div className="lg:col-span-2 bg-white rounded-3xl shadow-xl border-2 border-gray-100 overflow-hidden hover:shadow-2xl transition-shadow">
-            <div className="p-6 bg-gradient-to-r from-[#3E2723] to-[#4a312d] text-white flex justify-between items-center">
+          <div className="lg:col-span-2 bg-white dark:bg-[#0A0B0D] rounded-3xl shadow-xl border border-black/10 dark:border-white/10 overflow-hidden hover:shadow-2xl transition-shadow">
+            <div className="p-6 bg-[#1D1510] dark:bg-[#050607] text-[#F7F3EA] dark:text-white flex justify-between items-center border-b border-black/10 dark:border-white/10">
               <div className="flex items-center gap-3">
                 <i className="fas fa-receipt text-2xl"></i>
                 <div>
@@ -363,7 +359,7 @@ const Home = ({ lang }) => {
               </div>
               <Link 
                 to="/sales-history" 
-                className="bg-white/20 hover:bg-white/30 px-6 py-2 rounded-xl text-xs font-bold uppercase tracking-wider backdrop-blur-sm transition-all border border-white/30"
+                className="bg-white/10 hover:bg-white/15 px-6 py-2 rounded-xl text-xs font-bold uppercase tracking-wider backdrop-blur-sm transition-all border border-white/15"
               >
                 {lang === 'ar' ? 'عرض الكل' : 'View All'}
                 <i className="fas fa-arrow-right ml-2"></i>
@@ -380,44 +376,44 @@ const Home = ({ lang }) => {
                 </div>
               ) : (
                 <table className="w-full">
-                  <thead className="bg-gray-50 border-b-2 border-gray-200">
+                  <thead className="bg-neutral-50 dark:bg-white/5 border-b border-black/10 dark:border-white/10">
                     <tr>
-                      <th className="p-4 text-left text-xs font-black text-gray-500 uppercase">
+                      <th className="p-4 text-left text-xs font-black text-neutral-500 dark:text-white/60 uppercase">
                         {lang === 'ar' ? 'رقم' : 'ID'}
                       </th>
-                      <th className="p-4 text-left text-xs font-black text-gray-500 uppercase">
+                      <th className="p-4 text-left text-xs font-black text-neutral-500 dark:text-white/60 uppercase">
                         {lang === 'ar' ? 'العميل' : 'Customer'}
                       </th>
-                      <th className="p-4 text-right text-xs font-black text-gray-500 uppercase">
+                      <th className="p-4 text-right text-xs font-black text-neutral-500 dark:text-white/60 uppercase">
                         {lang === 'ar' ? 'المبلغ' : 'Amount'}
                       </th>
-                      <th className="p-4 text-center text-xs font-black text-gray-500 uppercase">
+                      <th className="p-4 text-center text-xs font-black text-neutral-500 dark:text-white/60 uppercase">
                         {lang === 'ar' ? 'الحالة' : 'Status'}
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-gray-200">
+                  <tbody className="divide-y divide-black/5 dark:divide-white/10">
                     {stats.recent_sales.map(sale => (
-                      <tr key={sale.id} className="hover:bg-gray-50 transition-colors group">
+                      <tr key={sale.id} className="hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors group">
                         <td className="p-4">
-                          <span className="font-black text-gray-400 group-hover:text-[#3E2723] transition-colors">
+                          <span className="font-black text-neutral-400 dark:text-white/40 group-hover:text-[#556B2F] dark:group-hover:text-red-500 transition-colors">
                             #{sale.id}
                           </span>
                         </td>
                         <td className="p-4">
-                          <span className="font-bold text-[#3E2723]">{sale.customer_name}</span>
+                          <span className="font-bold text-[#1D1510] dark:text-white">{sale.customer_name}</span>
                         </td>
                         <td className="p-4 text-right">
-                          <span className="font-black text-lg">{parseFloat(sale.total_amount).toFixed(2)}</span>
-                          <span className="text-xs text-gray-500 ml-1">EGP</span>
+                          <span className="font-black text-lg text-[#1D1510] dark:text-white">{parseFloat(sale.total_amount).toFixed(2)}</span>
+                          <span className="text-xs text-neutral-500 dark:text-white/50 ml-1">EGP</span>
                         </td>
                         <td className="p-4 text-center">
                           <span className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-black uppercase ${
                             sale.status === 'paid' 
-                              ? 'bg-green-100 text-green-700 border-2 border-green-200' 
+                              ? 'bg-green-500/15 text-green-600 dark:text-green-400 border border-green-500/20' 
                               : sale.status === 'partial'
-                              ? 'bg-blue-100 text-blue-700 border-2 border-blue-200'
-                              : 'bg-red-100 text-red-700 border-2 border-red-200'
+                              ? 'bg-white/10 text-neutral-700 dark:text-white/80 border border-black/10 dark:border-white/10'
+                              : 'bg-red-500/15 text-red-600 dark:text-red-400 border border-red-500/20'
                           }`}>
                             <i className={`fas ${
                               sale.status === 'paid' ? 'fa-check-circle' :
@@ -436,15 +432,15 @@ const Home = ({ lang }) => {
           </div>
 
           {/* Low Stock Alerts */}
-          <div className="bg-white rounded-3xl shadow-xl border-2 border-gray-100 overflow-hidden hover:shadow-2xl transition-shadow">
-            <div className="p-6 bg-gradient-to-r from-orange-500 to-red-500 text-white">
+          <div className="bg-white dark:bg-[#0A0B0D] rounded-3xl shadow-xl border border-black/10 dark:border-white/10 overflow-hidden hover:shadow-2xl transition-shadow">
+            <div className="p-6 bg-[#1D1510] dark:bg-[#050607] text-[#F7F3EA] dark:text-white border-b border-black/10 dark:border-white/10">
               <div className="flex items-center gap-3">
                 <i className="fas fa-triangle-exclamation text-3xl"></i>
                 <div>
                   <h3 className="font-black text-lg">
                     {lang === 'ar' ? 'تنبيهات المخزون' : 'Stock Alerts'}
                   </h3>
-                  <p className="text-xs text-orange-100">
+                  <p className="text-xs text-white/60">
                     {stats.low_stock.length} {lang === 'ar' ? 'تنبيه' : 'alerts'}
                   </p>
                 </div>
@@ -454,13 +450,13 @@ const Home = ({ lang }) => {
             <div className="p-6 space-y-4 max-h-96 overflow-y-auto">
               {stats.low_stock.length === 0 ? (
                 <div className="text-center py-12">
-                  <div className="bg-green-100 w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-4">
-                    <i className="fas fa-check-circle text-4xl text-green-600"></i>
+                  <div className="bg-green-500/15 w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-4 border border-green-500/20">
+                    <i className="fas fa-check-circle text-4xl text-green-500"></i>
                   </div>
-                  <p className="font-bold text-green-700 mb-2">
+                  <p className="font-bold text-[#1D1510] dark:text-white mb-2">
                     {lang === 'ar' ? 'رائع!' : 'Excellent!'}
                   </p>
-                  <p className="text-sm text-gray-500">
+                  <p className="text-sm text-[#5A4B41] dark:text-white/60">
                     {lang === 'ar' ? 'جميع المخزونات في حالة جيدة' : 'All stock levels are healthy'}
                   </p>
                 </div>
@@ -468,22 +464,22 @@ const Home = ({ lang }) => {
                 stats.low_stock.map((item, i) => (
                   <div 
                     key={i} 
-                    className="group flex justify-between items-center p-4 bg-gradient-to-br from-orange-50 to-red-50 rounded-2xl border-2 border-orange-200 hover:border-orange-400 hover:shadow-md transition-all"
+                    className="group flex justify-between items-center p-4 bg-[#FBF8F1] dark:bg-white/5 rounded-2xl border border-black/10 dark:border-white/10 hover:border-[#556B2F]/30 dark:hover:border-red-500/30 hover:shadow-md transition-all"
                   >
                     <div className="flex items-center gap-3">
-                      <div className="bg-orange-500 text-white w-10 h-10 rounded-full flex items-center justify-center font-black">
+                      <div className="bg-red-500/15 text-red-500 w-10 h-10 rounded-full flex items-center justify-center font-black border border-red-500/20">
                         <i className="fas fa-box"></i>
                       </div>
                       <div>
-                        <p className="font-black text-orange-900">{item.name}</p>
-                        <p className="text-xs font-bold text-orange-500 uppercase tracking-wider">
+                        <p className="font-black text-[#1D1510] dark:text-white">{item.name}</p>
+                        <p className="text-xs font-bold text-neutral-500 dark:text-white/60 uppercase tracking-wider">
                           {item.type}
                         </p>
                       </div>
                     </div>
                     <div className="text-right">
-                      <p className="font-black text-2xl text-orange-700">{parseFloat(item.weight).toFixed(1)}</p>
-                      <p className="text-xs text-orange-500 font-bold">kg</p>
+                      <p className="font-black text-2xl text-[#1D1510] dark:text-white">{parseFloat(item.weight).toFixed(1)}</p>
+                      <p className="text-xs text-neutral-500 dark:text-white/60 font-bold">kg</p>
                     </div>
                   </div>
                 ))

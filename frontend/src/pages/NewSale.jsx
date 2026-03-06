@@ -210,25 +210,25 @@ const addItem = useCallback((type = 'green', prodId = '', weight = '', price = '
   };
 
   if (loading) return (
-    <div className="flex items-center justify-center min-h-screen">
+    <div className="flex items-center justify-center min-h-screen bg-[#F7F3EA] dark:bg-[#060608]">
       <div className="text-center space-y-4">
-        <div className="w-16 h-16 border-4 border-[#556B2F] border-t-transparent rounded-full animate-spin mx-auto"></div>
-        <p className="text-gray-600 font-medium">{lang === 'ar' ? 'جاري التحميل...' : 'Loading...'}</p>
+        <div className="w-16 h-16 border-4 border-[#556B2F] dark:border-red-500 border-t-transparent rounded-full animate-spin mx-auto"></div>
+        <p className="text-gray-600 dark:text-white/70 font-medium">{lang === 'ar' ? 'جاري التحميل...' : 'Loading...'}</p>
       </div>
     </div>
   );
 
 const ServicePanel = React.memo(({ state, setState, icon, colorClass, bgClass, borderClass, ringClass, label, feeKey, feeError }) => (
-    <div className={`rounded-2xl border-2 overflow-hidden transition-all duration-300 ${state.enabled ? borderClass + ' shadow-lg' : 'border-gray-200'}`}>
+    <div className={`rounded-2xl border-2 overflow-hidden transition-all duration-300 ${state.enabled ? borderClass + ' shadow-lg' : 'border-gray-200 dark:border-white/15'} bg-white/70 dark:bg-white/5`}>
       <button
         type="button"
         onClick={() => setState(p => ({ ...p, enabled: !p.enabled }))}
-        className={`w-full p-4 flex items-center justify-between font-black text-lg transition-all duration-300 ${state.enabled ? colorClass + ' text-white' : 'bg-gray-100 text-gray-600 hover:text-gray-800'}`}>
+        className={`w-full p-4 flex items-center justify-between font-black text-lg transition-all duration-300 ${state.enabled ? colorClass + ' text-white' : 'bg-black/5 dark:bg-white/10 text-gray-600 dark:text-white/70 hover:text-gray-800 dark:hover:text-white'}`}>
         <div className="flex items-center gap-3">
           <i className={`fas ${icon} text-xl`}></i>
           <span>{label}</span>
         </div>
-        <div className={`w-12 h-6 rounded-full transition-all duration-300 flex items-center px-1 ${state.enabled ? 'bg-white/30' : 'bg-gray-300'}`}>
+        <div className={`w-12 h-6 rounded-full transition-all duration-300 flex items-center px-1 ${state.enabled ? 'bg-white/30' : 'bg-gray-300 dark:bg-white/20'}`}>
           <div className={`w-4 h-4 rounded-full bg-white shadow transition-all duration-300 ${state.enabled ? 'translate-x-6' : 'translate-x-0'}`}></div>
         </div>
       </button>
@@ -243,7 +243,7 @@ const ServicePanel = React.memo(({ state, setState, icon, colorClass, bgClass, b
               </label>
               <input
                 type="number" step="0.001" placeholder="0.000"
-                className={`w-full p-3 border-2 ${borderClass} bg-white rounded-xl font-bold text-sm ${ringClass} outline-none transition-all no-arrows`}
+                className={`w-full p-3 border-2 ${borderClass} bg-white dark:bg-white/5 rounded-xl font-bold text-sm ${ringClass} outline-none transition-all no-arrows text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-white/40`}
                 value={state.weight}
                 onChange={e => setState(p => ({ ...p, weight: e.target.value }))}
                 onClick={(e) => e.stopPropagation()}
@@ -257,7 +257,7 @@ const ServicePanel = React.memo(({ state, setState, icon, colorClass, bgClass, b
               </label>
               <input
                 type="number" step="0.01" placeholder="0.00"
-                className={`w-full p-3 border-2 bg-white rounded-xl font-bold text-sm outline-none transition-all no-arrows ${errors[feeKey] ? 'border-red-300 focus:ring-2 focus:ring-red-200' : borderClass + ' ' + ringClass}`}
+                className={`w-full p-3 border-2 bg-white dark:bg-white/5 rounded-xl font-bold text-sm outline-none transition-all no-arrows text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-white/40 ${errors[feeKey] ? 'border-red-300 focus:ring-2 focus:ring-red-200' : borderClass + ' ' + ringClass}`}
                 value={state.fee}
                 onChange={e => { setState(p => ({ ...p, fee: e.target.value })); setErrors(p => ({ ...p, [feeKey]: null })); }}
                 onClick={(e) => e.stopPropagation()}
@@ -267,7 +267,7 @@ const ServicePanel = React.memo(({ state, setState, icon, colorClass, bgClass, b
           </div>
 
           {(state.weight || state.fee) && (
-            <div className={`${bgClass} border ${borderClass} rounded-xl p-3 text-sm text-gray-700 flex items-center gap-2`}>
+            <div className={`${bgClass} border ${borderClass} rounded-xl p-3 text-sm text-gray-700 dark:text-white/80 flex items-center gap-2`}>
               <i className={`fas ${icon}`}></i>
               <span>
                 {state.weight ? `${parseFloat(state.weight).toFixed(3)} kg` : ''}
@@ -280,51 +280,61 @@ const ServicePanel = React.memo(({ state, setState, icon, colorClass, bgClass, b
                 </span>
               )}
             </div>
-)}
+          )}
         </div>
       )}
     </div>
   ));
+
   return (
-    <div className="max-w-7xl mx-auto px-4 py-8 pb-24">
+    <div className={`${lang === 'ar' ? 'font-arabic' : ''}`} dir={lang === 'ar' ? 'rtl' : 'ltr'}>
+      <div className="min-h-screen bg-[#F7F3EA] dark:bg-[#060608]">
+        <div className="max-w-7xl mx-auto px-4 py-8 pb-24">
 
       {toast && (
-        <div className={`fixed top-4 right-4 z-50 px-6 py-4 rounded-2xl shadow-2xl transform transition-all duration-300 animate-slide-in text-white font-medium flex items-center gap-3 ${toast.type === 'success' ? 'bg-green-500' : toast.type === 'error' ? 'bg-red-500' : 'bg-blue-500'}`}>
+        <div className={`fixed top-4 right-4 z-50 px-6 py-4 rounded-2xl shadow-2xl transform transition-all duration-300 animate-slide-in text-white font-medium flex items-center gap-3 border border-black/10 dark:border-white/10 ${toast.type === 'success' ? 'bg-green-500' : toast.type === 'error' ? 'bg-red-500' : 'bg-blue-500'}`}>
           <i className={`fas ${toast.type === 'success' ? 'fa-check-circle' : toast.type === 'error' ? 'fa-exclamation-circle' : 'fa-info-circle'} text-xl`}></i>
           <span>{toast.message}</span>
         </div>
       )}
 
-      <div className="mb-8">
-        <h1 className="text-4xl font-black text-[#3E2723] mb-2">{lang === 'ar' ? 'فاتورة جديدة' : 'New Invoice'}</h1>
-        <p className="text-gray-500">{lang === 'ar' ? 'أنشئ فاتورة مبيعات جديدة' : 'Create a new sales invoice'}</p>
+      <div className="bg-[#FBF8F1] dark:bg-[#0A0B0D] p-6 rounded-3xl shadow-lg flex flex-col lg:flex-row lg:justify-between lg:items-center gap-4 border border-black/10 dark:border-white/10 hover:shadow-xl transition-shadow duration-300 mb-8">
+        <h1 className="font-black text-3xl sm:text-4xl text-[#1D1510] dark:text-white tracking-tight flex items-center gap-3">
+          <span className="bg-[#556B2F] dark:bg-red-600 text-white p-3 rounded-2xl shadow-lg border border-black/10 dark:border-white/10">
+            <i className="fas fa-receipt text-xl"></i>
+          </span>
+          {lang === 'ar' ? 'فاتورة جديدة' : 'New Invoice'}
+        </h1>
+        <p className="text-sm font-bold text-gray-600 dark:text-white/60">
+          {lang === 'ar' ? 'أنشئ فاتورة مبيعات جديدة' : 'Create a new sales invoice'}
+        </p>
       </div>
 
       <div className="space-y-6">
 
-        <div className="bg-white p-8 rounded-3xl shadow-lg border-2 border-gray-100">
+        <div className="bg-[#FBF8F1] dark:bg-[#0A0B0D] p-8 rounded-3xl shadow-lg border border-black/10 dark:border-white/10">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="space-y-3">
-              <label className="flex items-center gap-2 font-bold text-[#3E2723]">
+              <label className="flex items-center gap-2 font-black text-[#1D1510] dark:text-white/80">
                 <i className="fas fa-user text-[#556B2F]"></i>
                 {lang === 'ar' ? 'العميل' : 'Customer'} <span className="text-red-500">*</span>
               </label>
               <select
-                className={`w-full p-4 bg-gray-50 border-2 rounded-2xl outline-none transition-all ${errors.customer ? 'border-red-300 focus:ring-2 focus:ring-red-200' : 'border-gray-200 focus:ring-2 focus:ring-[#556B2F] focus:border-[#556B2F]'}`}
+                className={`w-full p-4 bg-white dark:bg-[#1a1b1e] border-2 rounded-2xl outline-none transition-all text-gray-900 dark:text-white ${errors.customer ? 'border-red-300 focus:ring-2 focus:ring-red-200' : 'border-gray-200 dark:border-white/15 focus:ring-0 focus:border-[#556B2F] dark:focus:border-red-400'}`}
                 value={selectedCustomerId}
                 onChange={e => { setSelectedCustomerId(e.target.value); setErrors(p => ({ ...p, customer: null })); }}>
-                <option value="">{lang === 'ar' ? 'اختر العميل' : 'Select Customer'}</option>
-                {customers.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                <option value="" className="bg-white dark:bg-[#1a1b1e] text-gray-900 dark:text-white">{lang === 'ar' ? 'اختر العميل' : 'Select Customer'}</option>
+                {customers.map(c => <option key={c.id} value={c.id} className="bg-white dark:bg-[#1a1b1e] text-gray-900 dark:text-white">{c.name}</option>)}
               </select>
               {errors.customer && <p className="text-red-500 text-sm flex items-center gap-2"><i className="fas fa-exclamation-circle"></i>{errors.customer}</p>}
 
               {suggestions.length > 0 && (
                 <div className="space-y-2">
-                  <p className="text-xs text-gray-500 font-medium">{lang === 'ar' ? 'طلبات سابقة:' : 'Previous orders:'}</p>
+                  <p className="text-xs text-gray-500 dark:text-white/60 font-bold">{lang === 'ar' ? 'طلبات سابقة:' : 'Previous orders:'}</p>
                   <div className="flex flex-wrap gap-2">
                     {suggestions.map((s, i) => (
                       <button key={i} onClick={() => addItem(s.type, s.id, s.weight, s.price, s.name)}
-                        className="text-xs bg-blue-50 text-blue-700 px-4 py-2 rounded-full border-2 border-blue-200 hover:bg-blue-600 hover:text-white hover:border-blue-600 transition-all">
+                        className="text-xs bg-blue-100 dark:bg-blue-500/15 text-blue-700 dark:text-blue-200 px-4 py-2 rounded-full border border-black/5 dark:border-white/10 hover:bg-blue-600 hover:text-white transition-all">
                         {s.name} ({s.weight}kg @ {s.price}/kg)
                       </button>
                     ))}
@@ -334,18 +344,18 @@ const ServicePanel = React.memo(({ state, setState, icon, colorClass, bgClass, b
             </div>
 
             <div className="space-y-3">
-              <label className="flex items-center gap-2 font-bold text-[#3E2723]">
+              <label className="flex items-center gap-2 font-black text-[#1D1510] dark:text-white/80">
                 <i className="fas fa-calendar-alt text-[#556B2F]"></i>
                 {lang === 'ar' ? 'تاريخ الفاتورة' : 'Invoice Date'}
               </label>
               <input type="date"
-                className="w-full p-4 bg-gray-50 border-2 border-gray-200 rounded-2xl outline-none focus:ring-2 focus:ring-[#556B2F] focus:border-[#556B2F] transition-all"
+                className="w-full p-4 bg-white dark:bg-white/5 border-2 border-gray-200 dark:border-white/15 rounded-2xl outline-none focus:ring-0 focus:border-[#556B2F] dark:focus:border-red-400 transition-all text-gray-900 dark:text-white"
                 value={orderDate} onChange={e => setOrderDate(e.target.value)} />
             </div>
           </div>
         </div>
 
-        <div className="bg-white rounded-3xl shadow-lg border-2 border-gray-100 overflow-hidden">
+        <div className="bg-white dark:bg-[#0A0B0D] rounded-3xl shadow-lg border-2 border-gray-100 dark:border-white/10 overflow-hidden">
           <div className="p-6 bg-gradient-to-r from-[#3E2723] to-[#4a312d] text-white flex justify-between items-center">
             <div className="flex items-center gap-3">
               <i className="fas fa-box-open text-2xl"></i>
@@ -355,34 +365,34 @@ const ServicePanel = React.memo(({ state, setState, icon, colorClass, bgClass, b
               </div>
             </div>
             <button onClick={() => addItem()}
-              className="bg-[#556B2F] px-6 py-3 rounded-xl font-bold hover:bg-white hover:text-[#3E2723] transition-all transform hover:scale-105 shadow-lg flex items-center gap-2">
+              className="bg-[#556B2F] dark:bg-red-600 px-6 py-3 rounded-2xl font-black hover:bg-[#4A5F29] dark:hover:bg-red-700 transition-all shadow-md hover:shadow-lg border border-black/10 dark:border-white/10 flex items-center gap-2">
               <i className="fas fa-plus"></i>
               {lang === 'ar' ? 'إضافة صنف' : 'Add Item'}
             </button>
           </div>
 
           {errors.items && (
-            <div className="mx-6 mt-4 p-4 bg-red-50 border-l-4 border-red-500 rounded-lg">
+            <div className="mx-6 mt-4 p-4 bg-red-50 dark:bg-red-500/10 border-l-4 border-red-500 dark:border-red-500/20 rounded-lg">
               <p className="text-red-700 font-medium flex items-center gap-2"><i className="fas fa-exclamation-triangle"></i>{errors.items}</p>
             </div>
           )}
 
           <div className="p-6 space-y-4">
             {items.length === 0 ? (
-              <div className="text-center py-10 text-gray-400">
+              <div className="text-center py-10 text-gray-400 dark:text-white/60">
                 <i className="fas fa-inbox text-5xl mb-3 block"></i>
                 <p className="font-medium">{lang === 'ar' ? 'لا توجد أصناف بعد' : 'No items yet'}</p>
               </div>
             ) : items.map((item, idx) => (
-              <div key={idx} className="grid grid-cols-1 md:grid-cols-12 gap-4 p-5 bg-gradient-to-br from-gray-50 to-gray-100 rounded-2xl border-2 border-gray-200 hover:border-[#556B2F] transition-all">
+              <div key={idx} className="grid grid-cols-1 md:grid-cols-12 gap-4 p-5 bg-white/70 dark:bg-white/5 rounded-3xl border border-black/10 dark:border-white/10 hover:shadow-lg transition-all">
                 <div className="md:col-span-12 flex items-center gap-3 mb-1">
-                  <span className="bg-[#556B2F] text-white px-3 py-1 rounded-full text-xs font-bold">#{idx + 1}</span>
-                  <div className="h-px flex-1 bg-gray-300"></div>
+                  <span className="bg-[#556B2F] dark:bg-red-600 text-white px-3 py-1 rounded-full text-xs font-black border border-black/10 dark:border-white/10">#{idx + 1}</span>
+                  <div className="h-px flex-1 bg-black/10 dark:bg-white/10"></div>
                 </div>
 
                 <div className="md:col-span-2">
                   <label className="text-xs font-bold text-gray-500 uppercase mb-2 block"><i className="fas fa-tag mr-1"></i>{lang === 'ar' ? 'النوع' : 'Type'}</label>
-                  <select className="w-full p-3 bg-white border-2 border-gray-300 rounded-xl text-sm font-medium focus:ring-2 focus:ring-[#556B2F] outline-none transition-all"
+                  <select className="w-full p-3 bg-white dark:bg-[#1a1b1e] border-2 border-gray-300 dark:border-white/15 rounded-xl text-sm font-bold text-gray-900 dark:text-white outline-none focus:ring-0 focus:border-[#556B2F] dark:focus:border-red-400 transition-all"
                     value={item.product_type} onChange={e => updateItem(idx, 'product_type', e.target.value)}>
                     <option value="green">{lang === 'ar' ? 'بن أخضر' : 'Green'}</option>
                     <option value="blended">{lang === 'ar' ? 'توليفة' : 'Blended'}</option>
@@ -394,7 +404,7 @@ const ServicePanel = React.memo(({ state, setState, icon, colorClass, bgClass, b
                 {item.product_type === 'roasted' && (
                   <div className="md:col-span-2">
                     <label className="text-xs font-bold text-orange-500 uppercase mb-2 block"><i className="fas fa-temperature-high mr-1"></i>{lang === 'ar' ? 'التحميص' : 'Roast'}</label>
-                    <select className="w-full p-3 bg-orange-50 border-2 border-orange-200 rounded-xl text-sm font-black text-orange-700 outline-none focus:ring-2 focus:ring-orange-400 transition-all"
+                    <select className="w-full p-3 bg-orange-50 dark:bg-[#1a1b1e] border-2 border-orange-200 dark:border-orange-500/20 rounded-xl text-sm font-black text-orange-700 dark:text-orange-200 outline-none focus:ring-0 focus:border-orange-400 transition-all"
                       value={item.roast_level}
                       onChange={e => { updateItem(idx, 'roast_level', e.target.value); updateItem(idx, 'product_id', ''); }}>
                       <option value="light">{lang === 'ar' ? 'فاتح' : 'Light'}</option>
@@ -408,7 +418,7 @@ const ServicePanel = React.memo(({ state, setState, icon, colorClass, bgClass, b
                 <div className={item.product_type === 'roasted' ? 'md:col-span-3' : 'md:col-span-5'}>
                   <label className="text-xs font-bold text-gray-500 uppercase mb-2 block"><i className="fas fa-coffee mr-1"></i>{lang === 'ar' ? 'الصنف' : 'Product'}<span className="text-red-500 ml-1">*</span></label>
                   <select
-                    className={`w-full p-3 bg-white border-2 rounded-xl text-sm font-medium focus:ring-2 outline-none transition-all ${errors[`item_${idx}_product`] ? 'border-red-300 focus:ring-red-200' : 'border-gray-300 focus:ring-[#556B2F] focus:border-[#556B2F]'}`}
+                    className={`w-full p-3 bg-white dark:bg-[#1a1b1e] border-2 rounded-xl text-sm font-bold outline-none transition-all text-gray-900 dark:text-white ${errors[`item_${idx}_product`] ? 'border-red-300 focus:ring-2 focus:ring-red-200' : 'border-gray-300 dark:border-white/15 focus:ring-0 focus:border-[#556B2F] dark:focus:border-red-400'}`}
                     value={item.product_id}
                     onChange={e => {
                       const p = inventories[item.product_type]?.find(i => i.id == e.target.value);
@@ -426,7 +436,7 @@ const ServicePanel = React.memo(({ state, setState, icon, colorClass, bgClass, b
                 <div className="md:col-span-2">
                   <label className="text-xs font-bold text-gray-500 uppercase mb-2 block"><i className="fas fa-weight mr-1"></i>{lang === 'ar' ? 'الوزن (كجم)' : 'Weight (kg)'}<span className="text-red-500 ml-1">*</span></label>
                   <input type="number" step="0.001" placeholder="0.000"
-                    className={`w-full p-3 border-2 rounded-xl font-bold text-sm focus:ring-2 outline-none transition-all no-arrows ${errors[`item_${idx}_weight`] ? 'border-red-300 bg-red-50 focus:ring-red-200' : 'border-gray-300 bg-white focus:ring-[#556B2F] focus:border-[#556B2F]'}`}
+                    className={`w-full p-3 border-2 rounded-xl font-bold text-sm outline-none transition-all no-arrows bg-white dark:bg-white/5 text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-white/40 ${errors[`item_${idx}_weight`] ? 'border-red-300 focus:ring-2 focus:ring-red-200' : 'border-gray-300 dark:border-white/15 focus:ring-0 focus:border-[#556B2F] dark:focus:border-red-400'}`}
                     value={item.weight} onChange={e => updateItem(idx, 'weight', e.target.value)} />
                   {errors[`item_${idx}_weight`] && <p className="text-red-500 text-xs mt-1"><i className="fas fa-exclamation-circle mr-1"></i>{errors[`item_${idx}_weight`]}</p>}
                 </div>
@@ -434,7 +444,7 @@ const ServicePanel = React.memo(({ state, setState, icon, colorClass, bgClass, b
                 <div className="md:col-span-2">
                   <label className="text-xs font-bold text-gray-500 uppercase mb-2 block"><i className="fas fa-dollar-sign mr-1"></i>{lang === 'ar' ? 'سعر/كجم' : 'Price/kg'}<span className="text-red-500 ml-1">*</span></label>
                   <input type="number" step="0.01" placeholder="0.00"
-                    className={`w-full p-3 border-2 rounded-xl font-bold text-sm focus:ring-2 outline-none transition-all no-arrows ${errors[`item_${idx}_price`] ? 'border-red-300 bg-red-50 focus:ring-red-200' : 'border-gray-300 bg-white focus:ring-[#556B2F] focus:border-[#556B2F]'}`}
+                    className={`w-full p-3 border-2 rounded-xl font-bold text-sm outline-none transition-all no-arrows bg-white dark:bg-white/5 text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-white/40 ${errors[`item_${idx}_price`] ? 'border-red-300 focus:ring-2 focus:ring-red-200' : 'border-gray-300 dark:border-white/15 focus:ring-0 focus:border-[#556B2F] dark:focus:border-red-400'}`}
                     value={item.price_per_kg} onChange={e => updateItem(idx, 'price_per_kg', e.target.value)} />
                   {errors[`item_${idx}_price`] && <p className="text-red-500 text-xs mt-1"><i className="fas fa-exclamation-circle mr-1"></i>{errors[`item_${idx}_price`]}</p>}
                 </div>
@@ -442,13 +452,13 @@ const ServicePanel = React.memo(({ state, setState, icon, colorClass, bgClass, b
                 <div className="md:col-span-2">
                   <label className="text-xs font-bold text-gray-500 uppercase mb-2 block"><i className="fas fa-calculator mr-1"></i>{lang === 'ar' ? 'الإجمالي' : 'Total'}</label>
                   <input type="number" step="0.01" placeholder="0.00"
-                    className="w-full p-3 border-2 border-green-300 rounded-xl bg-green-50 font-black text-[#3E2723] text-sm focus:ring-2 focus:ring-green-400 outline-none transition-all no-arrows"
+                    className="w-full p-3 border-2 border-green-300 dark:border-green-500/30 rounded-xl bg-green-50 dark:bg-green-500/10 font-black text-[#3E2723] dark:text-green-200 text-sm focus:ring-0 focus:border-green-400 outline-none transition-all no-arrows"
                     value={item.total} onChange={e => updateItem(idx, 'total', e.target.value)} />
                 </div>
 
                 <div className="md:col-span-1 flex items-end justify-center">
                   <button onClick={() => removeItem(idx)}
-                    className="w-full px-4 py-3 text-red-500 hover:bg-red-500 hover:text-white rounded-xl transition-all border-2 border-red-200 hover:border-red-500">
+                    className="w-full px-4 py-3 text-red-600 dark:text-red-300 hover:bg-red-500 hover:text-white rounded-2xl transition-all border-2 border-red-200 dark:border-red-500/30 hover:border-red-500">
                     <i className="fas fa-trash-alt"></i>
                   </button>
                 </div>
@@ -457,34 +467,37 @@ const ServicePanel = React.memo(({ state, setState, icon, colorClass, bgClass, b
           </div>
         </div>
 
-        <div className="bg-gradient-to-br from-white to-gray-50 p-8 rounded-3xl shadow-2xl border-2 border-gray-200 space-y-8">
+        <div className="bg-[#FBF8F1] dark:bg-[#0A0B0D] p-8 rounded-3xl shadow-2xl border border-black/10 dark:border-white/10 space-y-8">
 
           <div>
-            <p className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3">
+            <p className="text-xs font-bold text-gray-500 dark:text-white/60 uppercase tracking-wider mb-3">
               <i className="fas fa-concierge-bell mr-2"></i>
               {lang === 'ar' ? 'الخدمات الإضافية' : 'Additional Services'}
             </p>
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               <ServicePanel
                 state={tahn} setState={setTahn}
                 icon="fa-cog"
                 colorClass="bg-amber-500"
-                bgClass="bg-amber-50"
-                borderClass="border-amber-300"
-                ringClass="focus:ring-2 focus:ring-amber-400"
+                bgClass="bg-amber-50 dark:bg-amber-500/10"
+                borderClass="border-amber-300 dark:border-amber-500/20"
+                ringClass="focus:ring-0 focus:border-amber-400"
                 label={lang === 'ar' ? 'طحن' : 'Grind'}
                 feeKey="tahn_fee"
               />
+
               <ServicePanel
                 state={khidma} setState={setKhidma}
                 icon="fa-tools"
                 colorClass="bg-teal-500"
-                bgClass="bg-teal-50"
-                borderClass="border-teal-300"
-                ringClass="focus:ring-2 focus:ring-teal-400"
+                bgClass="bg-teal-50 dark:bg-teal-500/10"
+                borderClass="border-teal-300 dark:border-teal-500/20"
+                ringClass="focus:ring-0 focus:border-teal-400"
                 label={lang === 'ar' ? 'خدمة' : 'Service'}
                 feeKey="khidma_fee"
               />
+
             </div>
           </div>
 
@@ -492,95 +505,95 @@ const ServicePanel = React.memo(({ state, setState, icon, colorClass, bgClass, b
 
             <div className="space-y-4">
               <div className="flex items-center gap-2">
-                <i className="fas fa-percent text-blue-600 text-xl"></i>
-                <h4 className="font-black text-gray-700 text-lg">{lang === 'ar' ? 'الخصم' : 'Discount'}</h4>
+                <i className="fas fa-percent text-blue-600 dark:text-blue-300 text-xl"></i>
+                <h4 className="font-black text-gray-700 dark:text-white text-lg">{lang === 'ar' ? 'الخصم' : 'Discount'}</h4>
               </div>
               <div className="flex gap-3">
                 <input type="number" step="0.01" placeholder="0.00"
-                  className={`flex-1 p-4 border-2 rounded-xl font-bold text-lg focus:ring-2 outline-none transition-all no-arrows ${errors.discount ? 'border-red-300 bg-red-50 focus:ring-red-200' : 'border-blue-200 bg-blue-50 focus:ring-blue-400'}`}
+                  className={`flex-1 p-4 border-2 rounded-xl font-black text-lg outline-none transition-all no-arrows bg-white dark:bg-white/5 text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-white/40 ${errors.discount ? 'border-red-300 focus:ring-2 focus:ring-red-200' : 'border-blue-200 dark:border-white/15 focus:ring-0 focus:border-[#556B2F] dark:focus:border-red-400'}`}
                   value={discount.value}
                   onChange={e => { setDiscount(p => ({ ...p, value: e.target.value })); setErrors(p => ({ ...p, discount: null })); }} />
                 <button onClick={() => setDiscount(p => ({ ...p, isPercent: !p.isPercent }))}
-                  className={`px-6 rounded-xl font-black text-lg transition-all ${discount.isPercent ? 'bg-blue-600 text-white shadow-lg' : 'bg-gray-200 text-gray-600 hover:bg-gray-300'}`}>
+                  className={`px-6 rounded-xl font-black text-lg transition-all border border-black/10 dark:border-white/10 ${discount.isPercent ? 'bg-blue-600 text-white shadow-lg' : 'bg-white dark:bg-white/5 text-gray-600 dark:text-white/70 hover:bg-black/5 dark:hover:bg-white/10'}`}>
                   <i className="fas fa-percent"></i>
                 </button>
               </div>
               {errors.discount && <p className="text-red-500 text-sm flex items-center gap-2"><i className="fas fa-exclamation-circle"></i>{errors.discount}</p>}
-              <div className="text-sm text-gray-600 bg-blue-50 p-3 rounded-lg">
-                {lang === 'ar' ? 'مبلغ الخصم:' : 'Discount:'} <span className="font-bold text-blue-700 ml-2">{discountAmount.toFixed(2)}</span>
+              <div className="text-sm text-gray-600 dark:text-white/70 bg-blue-50 dark:bg-blue-500/10 p-3 rounded-2xl border border-black/5 dark:border-white/10">
+                {lang === 'ar' ? 'مبلغ الخصم:' : 'Discount:'} <span className="font-bold text-blue-700 dark:text-blue-200 ml-2">{discountAmount.toFixed(2)}</span>
               </div>
             </div>
 
             <div className="space-y-4">
               <div className="flex items-center gap-2">
-                <i className="fas fa-money-bill-wave text-green-600 text-xl"></i>
-                <h4 className="font-black text-gray-700 text-lg">{lang === 'ar' ? 'المبلغ المدفوع' : 'Initial Payment'}</h4>
+                <i className="fas fa-money-bill-wave text-green-600 dark:text-green-300 text-xl"></i>
+                <h4 className="font-black text-gray-700 dark:text-white text-lg">{lang === 'ar' ? 'المبلغ المدفوع' : 'Initial Payment'}</h4>
               </div>
               <div className="flex gap-3">
                 <input type="number" step="0.01" placeholder="0.00"
-                  className={`flex-1 p-4 border-2 rounded-xl font-bold text-lg focus:ring-2 outline-none transition-all no-arrows ${errors.payment ? 'border-red-300 bg-red-50 focus:ring-red-200' : 'border-green-200 bg-green-50 focus:ring-green-400'}`}
+                  className={`flex-1 p-4 border-2 rounded-xl font-black text-lg outline-none transition-all no-arrows bg-white dark:bg-white/5 text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-white/40 ${errors.payment ? 'border-red-300 focus:ring-2 focus:ring-red-200' : 'border-green-200 dark:border-white/15 focus:ring-0 focus:border-[#556B2F] dark:focus:border-red-400'}`}
                   value={payment.value}
                   onChange={e => { setPayment(p => ({ ...p, value: e.target.value })); setErrors(p => ({ ...p, payment: null })); }} />
                 <button onClick={() => setPayment(p => ({ ...p, isPercent: !p.isPercent }))}
-                  className={`px-6 rounded-xl font-black text-lg transition-all ${payment.isPercent ? 'bg-green-600 text-white shadow-lg' : 'bg-gray-200 text-gray-600 hover:bg-gray-300'}`}>
+                  className={`px-6 rounded-xl font-black text-lg transition-all border border-black/10 dark:border-white/10 ${payment.isPercent ? 'bg-green-600 text-white shadow-lg' : 'bg-white dark:bg-white/5 text-gray-600 dark:text-white/70 hover:bg-black/5 dark:hover:bg-white/10'}`}>
                   <i className="fas fa-percent"></i>
                 </button>
               </div>
               {errors.payment && <p className="text-red-500 text-sm flex items-center gap-2"><i className="fas fa-exclamation-circle"></i>{errors.payment}</p>}
-              <div className="text-sm text-gray-600 bg-green-50 p-3 rounded-lg">
-                {lang === 'ar' ? 'المبلغ المدفوع:' : 'Payment:'} <span className="font-bold text-green-700 ml-2">{paymentAmount.toFixed(2)}</span>
+              <div className="text-sm text-gray-600 dark:text-white/70 bg-green-50 dark:bg-green-500/10 p-3 rounded-2xl border border-black/5 dark:border-white/10">
+                {lang === 'ar' ? 'المبلغ المدفوع:' : 'Payment:'} <span className="font-bold text-green-700 dark:text-green-200 ml-2">{paymentAmount.toFixed(2)}</span>
               </div>
             </div>
 
-            <div className="bg-gradient-to-br from-[#3E2723] to-[#556B2F] p-6 rounded-2xl text-white space-y-3 shadow-xl">
+            <div className="bg-[#FBF8F1] dark:bg-[#060608] p-6 rounded-3xl space-y-3 shadow-xl border border-black/10 dark:border-white/10">
               <div className="flex items-center gap-2 mb-2">
-                <i className="fas fa-receipt text-2xl"></i>
-                <h4 className="font-black text-xl">{lang === 'ar' ? 'الملخص' : 'Summary'}</h4>
+                <i className="fas fa-receipt text-2xl text-[#3E2723] dark:text-white"></i>
+                <h4 className="font-black text-xl text-[#1D1510] dark:text-white">{lang === 'ar' ? 'الملخص' : 'Summary'}</h4>
               </div>
 
-              <div className="space-y-2 text-sm">
+              <div className="space-y-2 text-sm text-gray-700 dark:text-white/80">
                 {items.length > 0 && (
-                  <div className="flex justify-between pb-2 border-b border-white/20">
-                    <span className="opacity-80">{lang === 'ar' ? 'الأصناف:' : 'Items:'}</span>
+                  <div className="flex justify-between pb-2 border-b border-black/10 dark:border-white/10">
+                    <span className="text-gray-600 dark:text-white/60 font-bold">{lang === 'ar' ? 'الأصناف:' : 'Items:'}</span>
                     <span className="font-bold">{itemsSubtotal.toFixed(2)}</span>
                   </div>
                 )}
                 {tahnAmount > 0 && (
-                  <div className="flex justify-between pb-2 border-b border-white/20">
-                    <span className="opacity-80">⚙️ {lang === 'ar' ? 'طحن' : 'Grind'}{tahn.weight ? ` (${parseFloat(tahn.weight).toFixed(2)}kg)` : ''}:</span>
-                    <span className="font-bold text-amber-300">+{tahnAmount.toFixed(2)}</span>
+                  <div className="flex justify-between pb-2 border-b border-black/10 dark:border-white/10">
+                    <span className="text-gray-600 dark:text-white/60 font-bold">⚙️ {lang === 'ar' ? 'طحن' : 'Grind'}{tahn.weight ? ` (${parseFloat(tahn.weight).toFixed(2)}kg)` : ''}:</span>
+                    <span className="font-black text-amber-700 dark:text-amber-200">+{tahnAmount.toFixed(2)}</span>
                   </div>
                 )}
                 {khidmaAmount > 0 && (
-                  <div className="flex justify-between pb-2 border-b border-white/20">
-                    <span className="opacity-80">🔧 {lang === 'ar' ? 'خدمة' : 'Service'}{khidma.weight ? ` (${parseFloat(khidma.weight).toFixed(2)}kg)` : ''}:</span>
-                    <span className="font-bold text-teal-300">+{khidmaAmount.toFixed(2)}</span>
+                  <div className="flex justify-between pb-2 border-b border-black/10 dark:border-white/10">
+                    <span className="text-gray-600 dark:text-white/60 font-bold">🔧 {lang === 'ar' ? 'خدمة' : 'Service'}{khidma.weight ? ` (${parseFloat(khidma.weight).toFixed(2)}kg)` : ''}:</span>
+                    <span className="font-black text-teal-700 dark:text-teal-200">+{khidmaAmount.toFixed(2)}</span>
                   </div>
                 )}
                 {discountAmount > 0 && (
-                  <div className="flex justify-between pb-2 border-b border-white/20">
-                    <span className="opacity-80">{lang === 'ar' ? 'الخصم:' : 'Discount:'}</span>
-                    <span className="font-bold text-yellow-300">-{discountAmount.toFixed(2)}</span>
+                  <div className="flex justify-between pb-2 border-b border-black/10 dark:border-white/10">
+                    <span className="text-gray-600 dark:text-white/60 font-bold">{lang === 'ar' ? 'الخصم:' : 'Discount:'}</span>
+                    <span className="font-black text-yellow-700 dark:text-yellow-200">-{discountAmount.toFixed(2)}</span>
                   </div>
                 )}
-                <div className="flex justify-between text-2xl font-black pt-1">
+                <div className="flex justify-between text-2xl font-black pt-1 text-[#1D1510] dark:text-white">
                   <span>{lang === 'ar' ? 'الصافي:' : 'Total:'}</span>
                   <span>{finalTotal.toFixed(2)}</span>
                 </div>
-                <div className="flex justify-between text-sm pt-2 border-t border-white/20">
-                  <span className="opacity-80">{lang === 'ar' ? 'المدفوع:' : 'Paid:'}</span>
-                  <span className="font-bold text-green-300">{paymentAmount.toFixed(2)}</span>
+                <div className="flex justify-between text-sm pt-2 border-t border-black/10 dark:border-white/10">
+                  <span className="text-gray-600 dark:text-white/60 font-bold">{lang === 'ar' ? 'المدفوع:' : 'Paid:'}</span>
+                  <span className="font-black text-green-700 dark:text-green-200">{paymentAmount.toFixed(2)}</span>
                 </div>
-                <div className="flex justify-between text-lg font-black">
+                <div className="flex justify-between text-lg font-black text-[#1D1510] dark:text-white">
                   <span>{lang === 'ar' ? 'المتبقي:' : 'Balance:'}</span>
-                  <span className={remainingBalance > 0 ? 'text-yellow-300' : 'text-green-300'}>
+                  <span className={remainingBalance > 0 ? 'text-yellow-700 dark:text-yellow-200' : 'text-green-700 dark:text-green-200'}>
                     {remainingBalance > 0 ? remainingBalance.toFixed(2) : (lang === 'ar' ? 'خالص ✓' : 'Paid ✓')}
                   </span>
                 </div>
               </div>
 
               <button onClick={handleSubmit} disabled={!selectedCustomerId || saving}
-                className="w-full mt-4 bg-white text-[#3E2723] py-4 rounded-xl font-black text-lg hover:bg-yellow-300 disabled:bg-gray-400 disabled:text-gray-200 disabled:cursor-not-allowed transition-all transform hover:scale-105 hover:shadow-2xl flex items-center justify-center gap-3">
+                className="w-full mt-4 bg-[#556B2F] dark:bg-red-600 text-white py-4 rounded-2xl font-black text-lg hover:bg-[#4A5F29] dark:hover:bg-red-700 disabled:bg-gray-400 disabled:text-gray-200 disabled:cursor-not-allowed transition-all shadow-md hover:shadow-lg border border-black/10 dark:border-white/10 flex items-center justify-center gap-3">
                 {saving
                   ? <><i className="fas fa-spinner fa-spin"></i>{lang === 'ar' ? 'جاري الحفظ...' : 'Saving...'}</>
                   : <><i className="fas fa-save"></i>{lang === 'ar' ? 'حفظ الفاتورة' : 'Save Invoice'}</>}
@@ -603,9 +616,20 @@ const ServicePanel = React.memo(({ state, setState, icon, colorClass, bgClass, b
         input[type=number].no-arrows {
           -moz-appearance: textfield;
         }
+
+        .dark select option {
+          background-color: #1a1b1e;
+          color: #ffffff;
+        }
+
+        .dark select option:checked {
+          background-color: #2a2b2e;
+        }
       `}</style>
     </div>
-  );
+  </div>
+</div>
+);
 };
 
 export default NewSale;

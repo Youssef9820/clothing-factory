@@ -7,9 +7,9 @@ const Balances = ({ lang }) => {
   const [loading, setLoading] = useState(false);
   
   // Date State
-  const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth() + 1);
-  const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
-  const [availableDates, setAvailableDates] = useState({ months: [], years: [] });
+  const [selectedMonth, setSelectedMonth] = useState(2);
+  const [selectedYear, setSelectedYear] = useState(2026);
+  const [availableDates, setAvailableDates] = useState({ months: [], years: [], months_by_year: {} });
 
   // Data State
   const [customerData, setCustomerData] = useState([]);
@@ -32,6 +32,7 @@ const Balances = ({ lang }) => {
   const [toast, setToast] = useState(null);
   const [error, setError] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [carryingForward, setCarryingForward] = useState(false);
 
   useEffect(() => {
     fetchAvailableDates();
@@ -49,21 +50,32 @@ const Balances = ({ lang }) => {
   const fetchAvailableDates = async () => {
     try {
       const res = await api.get('/api/products/reports/available-dates/');
-      if (res.data && res.data.months && res.data.years) {
-        setAvailableDates(res.data);
-        if (res.data.months.length > 0 && !res.data.months.includes(selectedMonth)) {
-          setSelectedMonth(res.data.months[0]);
-        }
-        if (res.data.years.length > 0 && !res.data.years.includes(selectedYear)) {
-          setSelectedYear(res.data.years[0]);
-        }
+      setAvailableDates(res.data);
+      const years = res.data.years || [];
+      const monthsByYear = res.data.months_by_year || {};
+      const today = new Date();
+      const currYear = today.getFullYear();
+      const currMonth = today.getMonth() + 1;
+
+      let initYear;
+      let initMonth;
+      const currMonths = monthsByYear[String(currYear)] || [];
+      if (years.includes(currYear) && currMonths.includes(currMonth)) {
+        initYear = currYear;
+        initMonth = currMonth;
+      } else {
+        initYear = years.length ? years[years.length - 1] : 2026;
+        const initMonths = monthsByYear[String(initYear)] || res.data.months || [2];
+        initMonth = initMonths.length ? initMonths[initMonths.length - 1] : 2;
       }
+
+      setSelectedYear(initYear);
+      setSelectedMonth(initMonth);
     } catch (err) {
       console.error("Failed to fetch available dates", err);
-      setAvailableDates({
-        months: Array.from({ length: 12 }, (_, i) => i + 1),
-        years: [2024, 2025, 2026, 2027]
-      });
+      setAvailableDates({ months: [2], years: [2026], months_by_year: { '2026': [2] } });
+      setSelectedYear(2026);
+      setSelectedMonth(2);
     }
   };
 
@@ -89,6 +101,40 @@ const Balances = ({ lang }) => {
       showToast(errorMsg, 'error');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleCarryForward = async () => {
+    const prevDate = new Date(selectedYear, selectedMonth - 2, 1);
+    const prevMonthName = prevDate.toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-US', { month: 'long', year: 'numeric' });
+    const currentMonthName = new Date(selectedYear, selectedMonth - 1, 1).toLocaleDateString(
+      lang === 'ar' ? 'ar-EG' : 'en-US', { month: 'long', year: 'numeric' }
+    );
+    const msg = lang === 'ar'
+      ? `هل تريد نقل الأرصدة المتبقية من ${prevMonthName} كرصيد افتتاحي لـ ${currentMonthName}؟`
+      : `Carry forward remaining balances from ${prevMonthName} as opening balances for ${currentMonthName}?`;
+    if (!window.confirm(msg)) return;
+
+    setCarryingForward(true);
+    try {
+      const res = await api.post('/api/products/customers/carry-forward-opening/', {
+        month: selectedMonth,
+        year: selectedYear,
+      });
+      await fetchData();
+      showToast(
+        lang === 'ar'
+          ? `تم نقل الرصيد لـ ${res.data.updated} عميل`
+          : `Carried forward for ${res.data.updated} customers`,
+        'success'
+      );
+    } catch (err) {
+      showToast(
+        err.response?.data?.error || (lang === 'ar' ? 'فشل نقل الرصيد' : 'Carry forward failed'),
+        'error'
+      );
+    } finally {
+      setCarryingForward(false);
     }
   };
 
@@ -139,7 +185,7 @@ const Balances = ({ lang }) => {
       : <i className="fas fa-sort-down ml-2 text-xs"></i>;
   };
 
-const filteredAndSortedSales = useMemo(() => {
+  const filteredAndSortedSales = useMemo(() => {
     let data = [...salesData];
 
     if (searchTerm) {
@@ -281,13 +327,15 @@ const filteredAndSortedSales = useMemo(() => {
     }
   };
 
-  const months = availableDates.months.length > 0 
-    ? availableDates.months 
-    : Array.from({ length: 12 }, (_, i) => i + 1);
+  const months = (availableDates.months_by_year?.[String(selectedYear)] || availableDates.months || []);
   
-  const years = availableDates.years.length > 0 
-    ? availableDates.years 
-    : [2024, 2025, 2026, 2027];
+  const years = (availableDates.years || [2026]);
+
+  useEffect(() => {
+    if (months.length > 0 && !months.includes(selectedMonth)) {
+      setSelectedMonth(months[0]);
+    }
+  }, [months, selectedMonth]);
 
   // Calculate stats
   const stats = activeTab === 'customers' ? {
@@ -302,10 +350,10 @@ const filteredAndSortedSales = useMemo(() => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-gray-100">
+    <div className="min-h-screen bg-[#F7F3EA] dark:bg-[#060608]">
       {/* Toast Notification */}
       {toast && (
-        <div className={`fixed top-4 right-4 z-50 px-6 py-4 rounded-2xl shadow-2xl transform transition-all duration-300 ${
+        <div className={`fixed top-4 right-4 z-50 px-6 py-4 rounded-2xl shadow-2xl transform transition-all duration-300 border border-black/10 dark:border-white/10 ${
           toast.type === 'success' ? 'bg-green-500' : 
           toast.type === 'error' ? 'bg-red-500' : 
           'bg-blue-500'
@@ -321,28 +369,31 @@ const filteredAndSortedSales = useMemo(() => {
 
       <div className="max-w-7xl mx-auto px-4 py-8 pb-24">
         {/* Premium Header */}
-        <div className="mb-8">
+        <div className="bg-[#FBF8F1] dark:bg-[#0A0B0D] p-6 rounded-3xl shadow-lg border border-black/10 dark:border-white/10 hover:shadow-xl transition-shadow duration-300 mb-8">
           <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6">
             <div>
-              <h1 className="text-5xl font-black bg-gradient-to-r from-[#3E2723] via-[#4E342E] to-[#5D4037] bg-clip-text text-transparent mb-3">
+              <h1 className="font-black text-3xl sm:text-4xl text-[#1D1510] dark:text-white tracking-tight flex items-center gap-3">
+                <span className="bg-[#556B2F] dark:bg-red-600 text-white p-3 rounded-2xl shadow-lg border border-black/10 dark:border-white/10">
+                  <i className="fas fa-balance-scale text-xl"></i>
+                </span>
                 {lang === 'ar' ? 'الأرصدة والتقارير' : 'Balances & Reports'}
               </h1>
-              <p className="text-gray-500 text-lg font-medium flex items-center gap-2">
-                <i className="fas fa-chart-line text-[#556B2F]"></i>
-                {lang === 'ar' ? 'متابعة أرصدة العملاء والمبيعات الشهرية ' : 'Track customer balances and monthly sales '}              </p>
+              <p className="text-sm font-bold text-gray-600 dark:text-white/60 mt-2 ml-16">
+                {lang === 'ar' ? 'متابعة أرصدة العملاء والمبيعات الشهرية' : 'Track customer balances and monthly sales'}
+              </p>
             </div>
             
             {/* Premium Date Picker */}
             <div className="flex gap-3">
               <div className="relative">
-                <label className="block text-xs font-bold text-gray-600 mb-2 uppercase tracking-wide">
+                <label className="block text-xs font-bold text-gray-600 dark:text-white/60 mb-2 uppercase tracking-wide">
                   <i className="fas fa-calendar-alt mr-1"></i>
                   {lang === 'ar' ? 'الشهر' : 'Month'}
                 </label>
                 <select 
                   value={selectedMonth} 
                   onChange={e => setSelectedMonth(parseInt(e.target.value))}
-                  className="px-5 py-3 bg-white border-2 border-gray-200 rounded-2xl font-bold text-gray-800 outline-none hover:border-[#3E2723] focus:border-[#3E2723] focus:ring-4 focus:ring-[#3E2723]/10 transition-all shadow-lg hover:shadow-xl cursor-pointer appearance-none pr-10"
+                  className="px-5 py-3 bg-white dark:bg-[#1a1b1e] text-gray-800 dark:text-white border-2 border-gray-200 dark:border-white/20 rounded-2xl font-bold outline-none hover:border-[#3E2723] dark:hover:border-[#556B2F] focus:border-[#3E2723] dark:focus:border-[#556B2F] transition-all shadow-lg cursor-pointer appearance-none pr-10"
                   style={{ minWidth: '150px' }}
                 >
                   {months.map(m => (
@@ -355,14 +406,14 @@ const filteredAndSortedSales = useMemo(() => {
               </div>
               
               <div className="relative">
-                <label className="block text-xs font-bold text-gray-600 mb-2 uppercase tracking-wide">
+                <label className="block text-xs font-bold text-gray-600 dark:text-white/60 mb-2 uppercase tracking-wide">
                   <i className="fas fa-calendar-check mr-1"></i>
                   {lang === 'ar' ? 'السنة' : 'Year'}
                 </label>
                 <select 
                   value={selectedYear} 
                   onChange={e => setSelectedYear(parseInt(e.target.value))}
-                  className="px-5 py-3 bg-white border-2 border-gray-200 rounded-2xl font-bold text-gray-800 outline-none hover:border-[#3E2723] focus:border-[#3E2723] focus:ring-4 focus:ring-[#3E2723]/10 transition-all shadow-lg hover:shadow-xl cursor-pointer appearance-none pr-10"
+                  className="px-5 py-3 bg-white dark:bg-[#1a1b1e] text-gray-800 dark:text-white border-2 border-gray-200 dark:border-white/20 rounded-2xl font-bold outline-none hover:border-[#3E2723] dark:hover:border-[#556B2F] focus:border-[#3E2723] dark:focus:border-[#556B2F] transition-all shadow-lg cursor-pointer appearance-none pr-10"
                   style={{ minWidth: '120px' }}
                 >
                   {years.map(y => (
@@ -464,7 +515,7 @@ const filteredAndSortedSales = useMemo(() => {
             className={`flex-1 py-6 rounded-3xl font-black text-xl transition-all transform ${
               activeTab === 'customers'
                 ? 'bg-gradient-to-br from-[#3E2723] via-[#4E342E] to-[#5D4037] text-white shadow-2xl scale-105 ring-4 ring-[#3E2723]/20'
-                : 'bg-white text-gray-400 hover:bg-gray-50 shadow-lg hover:shadow-xl hover:scale-102'
+                : 'bg-[#FBF8F1] dark:bg-white/5 text-gray-400 dark:text-white/50 hover:bg-gray-100 dark:hover:bg-white/10 shadow-lg hover:shadow-xl hover:scale-102'
             }`}
           >
             <i className="fas fa-users mr-3 text-2xl"></i>
@@ -479,7 +530,7 @@ const filteredAndSortedSales = useMemo(() => {
             className={`flex-1 py-6 rounded-3xl font-black text-xl transition-all transform ${
               activeTab === 'sales'
                 ? 'bg-gradient-to-br from-[#556B2F] via-[#6B8E23] to-[#7FA037] text-white shadow-2xl scale-105 ring-4 ring-[#556B2F]/20'
-                : 'bg-white text-gray-400 hover:bg-gray-50 shadow-lg hover:shadow-xl hover:scale-102'
+                : 'bg-[#FBF8F1] dark:bg-white/5 text-gray-400 dark:text-white/50 hover:bg-gray-100 dark:hover:bg-white/10 shadow-lg hover:shadow-xl hover:scale-102'
             }`}
           >
             <i className="fas fa-chart-pie mr-3 text-2xl"></i>
@@ -492,13 +543,13 @@ const filteredAndSortedSales = useMemo(() => {
           {/* Search Bar */}
           <div className="relative group">
             <div className="absolute inset-0 bg-gradient-to-r from-[#3E2723]/10 to-[#556B2F]/10 rounded-3xl blur-xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
-            <div className="relative bg-white p-2 rounded-3xl shadow-xl border-2 border-gray-100">
+            <div className="relative bg-white dark:bg-[#0A0B0D] p-2 rounded-3xl shadow-xl border-2 border-gray-100 dark:border-white/10">
               <div className="relative">
-                <i className="fas fa-search absolute left-6 top-1/2 -translate-y-1/2 text-gray-400 text-xl"></i>
+                <i className="fas fa-search absolute left-6 top-1/2 -translate-y-1/2 text-gray-400 dark:text-white/30 text-xl"></i>
                 <input
                   type="text"
                   placeholder={lang === 'ar' ? 'ابحث عن أي شيء...' : 'Search anything...'}
-                  className="w-full pl-16 pr-6 py-5 bg-gray-50 border-2 border-transparent rounded-2xl outline-none focus:border-[#3E2723] focus:bg-white transition-all font-medium text-lg placeholder-gray-400"
+                  className="w-full pl-16 pr-6 py-5 bg-gray-50 dark:bg-[#1a1b1e] text-gray-800 dark:text-white border-2 border-transparent dark:border-white/5 rounded-2xl outline-none focus:border-[#3E2723] dark:focus:border-[#556B2F] focus:bg-white dark:focus:bg-[#1a1b1e] transition-all font-medium text-lg placeholder-gray-400 dark:placeholder-white/30"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                 />
@@ -516,7 +567,7 @@ const filteredAndSortedSales = useMemo(() => {
 
           {/* Filters - Only for Sales Tab */}
           {activeTab === 'sales' && (
-            <div className="bg-white p-6 rounded-3xl shadow-xl border-2 border-gray-100">
+            <div className="bg-white dark:bg-[#0A0B0D] p-6 rounded-3xl shadow-xl border-2 border-gray-100 dark:border-white/10">
               <div className="flex flex-wrap gap-3 items-center">
                 {/* Filter Buttons */}
                 <button
@@ -527,7 +578,7 @@ const filteredAndSortedSales = useMemo(() => {
                   className={`px-8 py-4 rounded-2xl font-black text-base transition-all transform hover:scale-105 shadow-lg ${
                     coffeeTypeFilter === 'all'
                       ? 'bg-gradient-to-r from-gray-700 to-gray-900 text-white shadow-2xl scale-105'
-                      : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                      : 'bg-gray-100 dark:bg-white/5 text-gray-600 dark:text-white/70 hover:bg-gray-200 dark:hover:bg-white/10'
                   }`}
                 >
                   <i className="fas fa-border-all mr-2"></i>
@@ -542,7 +593,7 @@ const filteredAndSortedSales = useMemo(() => {
                   className={`px-8 py-4 rounded-2xl font-black text-base transition-all transform hover:scale-105 shadow-lg ${
                     coffeeTypeFilter === 'blend'
                       ? 'bg-gradient-to-r from-blue-500 to-blue-700 text-white shadow-2xl scale-105'
-                      : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                      : 'bg-gray-100 dark:bg-white/5 text-gray-600 dark:text-white/70 hover:bg-gray-200 dark:hover:bg-white/10'
                   }`}
                 >
                   <i className="fas fa-blender mr-2"></i>
@@ -558,7 +609,7 @@ const filteredAndSortedSales = useMemo(() => {
                     className={`px-8 py-4 rounded-2xl font-black text-base transition-all transform hover:scale-105 shadow-lg ${
                       coffeeTypeFilter === 'roast'
                         ? 'bg-gradient-to-r from-orange-500 to-orange-700 text-white shadow-2xl scale-105'
-                        : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                        : 'bg-gray-100 dark:bg-white/5 text-gray-600 dark:text-white/70 hover:bg-gray-200 dark:hover:bg-white/10'
                     }`}
                   >
                     <i className="fas fa-fire mr-2"></i>
@@ -567,15 +618,15 @@ const filteredAndSortedSales = useMemo(() => {
                   </button>
 
                   {showRoastMenu && coffeeTypeFilter === 'roast' && (
-                    <div className="absolute top-full mt-2 left-0 bg-white rounded-2xl shadow-2xl border-2 border-gray-100 p-3 min-w-[200px] z-50 animate-fade-in">
+                    <div className="absolute top-full mt-2 left-0 bg-white dark:bg-[#1a1b1e] rounded-2xl shadow-2xl border-2 border-gray-100 dark:border-white/10 p-3 min-w-[200px] z-50 animate-fade-in">
                       {['all', 'light', 'medium', 'dark', 'specialty'].map(level => (
                         <button
                           key={level}
                           onClick={() => setRoastLevelFilter(level)}
                           className={`w-full px-4 py-3 rounded-xl text-left font-bold transition-all ${
                             roastLevelFilter === level 
-                              ? 'bg-orange-100 text-orange-700' 
-                              : 'hover:bg-gray-50 text-gray-700'
+                              ? 'bg-orange-100 dark:bg-orange-900/30 text-orange-700 dark:text-orange-400' 
+                              : 'hover:bg-gray-50 dark:hover:bg-white/5 text-gray-700 dark:text-white/70'
                           } ${level !== 'all' && 'mt-1'}`}
                         >
                           <i className={`fas ${
@@ -602,7 +653,7 @@ const filteredAndSortedSales = useMemo(() => {
                   className={`px-8 py-4 rounded-2xl font-black text-base transition-all transform hover:scale-105 shadow-lg ${
                     coffeeTypeFilter === 'green'
                       ? 'bg-gradient-to-r from-green-600 to-green-800 text-white shadow-2xl scale-105'
-                      : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                      : 'bg-gray-100 dark:bg-white/5 text-gray-600 dark:text-white/70 hover:bg-gray-200 dark:hover:bg-white/10'
                   }`}
                 >
                   <i className="fas fa-seedling mr-2"></i>
@@ -617,14 +668,14 @@ const filteredAndSortedSales = useMemo(() => {
                   className={`px-8 py-4 rounded-2xl font-black text-base transition-all transform hover:scale-105 shadow-lg ${
                     coffeeTypeFilter === 'flavor'
                       ? 'bg-gradient-to-r from-pink-500 to-pink-700 text-white shadow-2xl scale-105'
-                      : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                      : 'bg-gray-100 dark:bg-white/5 text-gray-600 dark:text-white/70 hover:bg-gray-200 dark:hover:bg-white/10'
                   }`}
                 >
                   <i className="fas fa-flask mr-2"></i>
                   {lang === 'ar' ? 'نكهات' : 'Flavor'}
                 </button>
 
-                <div className="h-12 w-px bg-gray-300 mx-2"></div>
+                <div className="h-12 w-px bg-gray-300 dark:bg-white/10 mx-2"></div>
 
                 <button 
                   onClick={handleExportExcel}
@@ -636,8 +687,8 @@ const filteredAndSortedSales = useMemo(() => {
               </div>
 
               {(searchTerm || coffeeTypeFilter !== 'all') && (
-                <div className="mt-6 pt-6 border-t-2 border-gray-100 flex items-center gap-3">
-                  <div className="flex items-center gap-2 text-sm font-bold text-gray-600">
+                <div className="mt-6 pt-6 border-t-2 border-gray-100 dark:border-white/10 flex items-center gap-3">
+                  <div className="flex items-center gap-2 text-sm font-bold text-gray-600 dark:text-white/60">
                     <i className="fas fa-filter text-[#556B2F]"></i>
                     <span>
                       {lang === 'ar' ? 'عرض' : 'Showing'} <span className="text-[#556B2F] text-lg">{filteredAndSortedSales.length}</span> {lang === 'ar' ? 'من' : 'of'} <span className="text-gray-400">{salesData.length}</span> {lang === 'ar' ? 'صنف' : 'items'}
@@ -661,25 +712,43 @@ const filteredAndSortedSales = useMemo(() => {
           )}
 
           {activeTab === 'customers' && (
-            <div className="bg-white p-4 rounded-3xl shadow-xl border-2 border-gray-100 flex justify-end">
-              <button 
-                onClick={handleExportExcel}
-                className="px-8 py-4 bg-gradient-to-r from-green-600 to-green-700 hover:from-green-700 hover:to-green-800 text-white rounded-2xl font-black transition-all shadow-xl hover:shadow-2xl transform hover:scale-105 flex items-center gap-3"
-              >
-                <i className="fas fa-file-excel text-xl"></i>
-                <span>{lang === 'ar' ? 'تصدير Excel' : 'Export Excel'}</span>
-              </button>
+            <div className="bg-white dark:bg-[#0A0B0D] p-4 rounded-3xl shadow-xl border-2 border-gray-100 dark:border-white/10 flex flex-wrap items-center gap-3 justify-between">
+              <div className="flex items-center gap-2 text-sm font-bold text-gray-500 dark:text-white/50">
+                <i className="fas fa-info-circle text-[#556B2F]"></i>
+                <span>
+                  {lang === 'ar'
+                    ? `رصيد افتتاحي لـ ${new Date(selectedYear, selectedMonth - 1).toLocaleDateString('ar-EG', { month: 'long', year: 'numeric' })}`
+                    : `Opening balances for ${new Date(selectedYear, selectedMonth - 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}`}
+                </span>
+              </div>
+              <div className="flex gap-3">
+                <button
+                  onClick={handleCarryForward}
+                  disabled={carryingForward}
+                  className="px-6 py-3 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 disabled:opacity-50 text-white rounded-2xl font-black transition-all shadow-xl hover:shadow-2xl transform hover:scale-105 flex items-center gap-2"
+                >
+                  <i className={`fas ${carryingForward ? 'fa-spinner fa-spin' : 'fa-share-square'} text-lg`}></i>
+                  <span>{lang === 'ar' ? 'نقل من الشهر السابق' : 'Carry Forward'}</span>
+                </button>
+                <button
+                  onClick={handleExportExcel}
+                  className="px-6 py-3 bg-gradient-to-r from-green-600 to-green-700 hover:from-green-700 hover:to-green-800 text-white rounded-2xl font-black transition-all shadow-xl hover:shadow-2xl transform hover:scale-105 flex items-center gap-2"
+                >
+                  <i className="fas fa-file-excel text-lg"></i>
+                  <span>{lang === 'ar' ? 'تصدير Excel' : 'Export Excel'}</span>
+                </button>
+              </div>
             </div>
           )}
         </div>
 
         {/* Premium Table */}
-        <div className="bg-white rounded-3xl shadow-2xl overflow-hidden border-2 border-gray-100">
+        <div className="bg-white dark:bg-[#0A0B0D] rounded-3xl shadow-2xl overflow-hidden border-2 border-gray-100 dark:border-white/10">
           {loading ? (
             <div className="p-16 text-center">
               <div className="inline-block">
                 <div className="w-20 h-20 border-4 border-[#3E2723] border-t-transparent rounded-full animate-spin mb-6"></div>
-                <p className="font-black text-xl text-gray-600">{lang === 'ar' ? 'جاري التحميل...' : 'Loading...'}</p>
+                <p className="font-black text-xl text-gray-600 dark:text-white/60">{lang === 'ar' ? 'جاري التحميل...' : 'Loading...'}</p>
               </div>
             </div>
           ) : error ? (
@@ -706,7 +775,7 @@ const filteredAndSortedSales = useMemo(() => {
                         {[
                           { key: 'customer_id', icon: 'hashtag', label: lang === 'ar' ? 'كود العميل' : 'Code' },
                           { key: 'customer_name', icon: 'user', label: lang === 'ar' ? 'اسم العميل' : 'Customer Name', bg: true },
-                          { key: 'opening_balance', icon: 'wallet', label: lang === 'ar' ? 'رصيد اول' : 'Opening' },
+                          { key: 'opening_balance', icon: 'wallet', label: lang === 'ar' ? `رصيد اول (${new Date(selectedYear, selectedMonth - 1).toLocaleDateString('ar-EG', { month: 'short' })})` : `Opening (${new Date(selectedYear, selectedMonth - 1).toLocaleDateString('en-US', { month: 'short' })})` },
                           { key: 'sales', icon: 'shopping-cart', label: lang === 'ar' ? 'المبيعات' : 'Sales', bg: true },
                           { key: 'payments', icon: 'hand-holding-usd', label: lang === 'ar' ? 'الدفعات' : 'Payments' },
                           { key: 'discounts', icon: 'percent', label: lang === 'ar' ? 'خصم' : 'Discount', bg: true },
@@ -726,23 +795,23 @@ const filteredAndSortedSales = useMemo(() => {
                         ))}
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-gray-100">
+                    <tbody className="divide-y divide-gray-100 dark:divide-white/10">
                       {filteredAndSortedCustomers.length === 0 ? (
                         <tr>
                           <td colSpan="7" className="p-16 text-center">
-                            <i className="fas fa-inbox text-6xl text-gray-300 mb-4"></i>
-                            <p className="font-black text-xl text-gray-400">{lang === 'ar' ? 'لا توجد نتائج' : 'No results found'}</p>
+                            <i className="fas fa-inbox text-6xl text-gray-300 dark:text-white/20 mb-4"></i>
+                            <p className="font-black text-xl text-gray-400 dark:text-white/40">{lang === 'ar' ? 'لا توجد نتائج' : 'No results found'}</p>
                           </td>
                         </tr>
                       ) : (
                         filteredAndSortedCustomers.map((row, idx) => (
-                          <tr key={idx} className="hover:bg-gradient-to-r hover:from-gray-50 hover:to-transparent transition-all group">
-                            <td className="p-5 text-gray-500 font-mono font-bold bg-gray-50/50">
-                              <span className="bg-gray-200 px-3 py-1 rounded-lg">#{row.customer_id}</span>
+                          <tr key={idx} className={`hover:bg-gradient-to-r hover:from-gray-50 dark:hover:from-white/5 hover:to-transparent transition-all group ${!row.has_opening_balance ? 'border-l-4 border-amber-400 dark:border-amber-500' : ''}`}>
+                            <td className="p-5 text-gray-500 dark:text-white/40 font-mono font-bold bg-gray-50/50 dark:bg-white/[0.02]">
+                              <span className="bg-gray-200 dark:bg-white/10 px-3 py-1 rounded-lg">#{row.customer_id}</span>
                             </td>
-                            <td className="p-5 text-left font-black text-gray-800 text-lg">{row.customer_name}</td>
+                            <td className="p-5 text-left font-black text-gray-800 dark:text-white text-lg">{row.customer_name}</td>
                             <td 
-                              className="p-5 text-blue-700 font-bold cursor-pointer hover:bg-blue-50 transition-colors relative group/edit"
+                              className="p-5 text-blue-700 dark:text-blue-400 font-bold cursor-pointer hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors relative group/edit"
                               onClick={() => {
                                 setEditingId(row.customer_id);
                                 setEditValue(row.opening_balance);
@@ -754,7 +823,7 @@ const filteredAndSortedSales = useMemo(() => {
                                     type="number" 
                                     autoFocus
                                     disabled={saving}
-                                    className="w-28 border-2 border-blue-400 rounded-xl px-3 py-2 text-center font-bold outline-none focus:ring-4 focus:ring-blue-200 shadow-lg disabled:opacity-50"
+                                    className="w-28 border-2 border-blue-400 dark:border-blue-500 bg-white dark:bg-[#1a1b1e] text-gray-900 dark:text-white rounded-xl px-3 py-2 text-center font-bold outline-none focus:ring-4 focus:ring-blue-200 dark:focus:ring-blue-900 shadow-lg disabled:opacity-50"
                                     value={editValue}
                                     onClick={(e) => e.stopPropagation()}
                                     onChange={(e) => setEditValue(e.target.value)}
@@ -784,9 +853,9 @@ const filteredAndSortedSales = useMemo(() => {
                                 </>
                               )}
                             </td>
-                            <td className="p-5 font-bold text-gray-700">{parseFloat(row.sales).toFixed(2)}</td>
-                            <td className="p-5 font-bold text-green-600">{parseFloat(row.payments).toFixed(2)}</td>
-                            <td className="p-5 font-bold text-gray-500">{parseFloat(row.discounts).toFixed(2)}</td>
+                            <td className="p-5 font-bold text-gray-700 dark:text-white/70">{parseFloat(row.sales).toFixed(2)}</td>
+                            <td className="p-5 font-bold text-green-600 dark:text-green-400">{parseFloat(row.payments).toFixed(2)}</td>
+                            <td className="p-5 font-bold text-gray-500 dark:text-white/40">{parseFloat(row.discounts).toFixed(2)}</td>
                             <td className={`p-5 font-black text-lg ${row.remaining_balance > 0 ? 'text-red-600' : 'text-green-600'}`}>
                               {parseFloat(row.remaining_balance).toFixed(2)}
                             </td>
@@ -821,12 +890,12 @@ const filteredAndSortedSales = useMemo(() => {
                         ))}
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-gray-100">
+                    <tbody className="divide-y divide-gray-100 dark:divide-white/10">
                       {filteredAndSortedSales.length === 0 ? (
                         <tr>
                           <td colSpan="6" className="p-16 text-center">
-                            <i className="fas fa-filter text-6xl text-gray-300 mb-4"></i>
-                            <p className="font-black text-xl text-gray-400 mb-4">{lang === 'ar' ? 'لا توجد نتائج مطابقة' : 'No matching results'}</p>
+                            <i className="fas fa-filter text-6xl text-gray-300 dark:text-white/20 mb-4"></i>
+                            <p className="font-black text-xl text-gray-400 dark:text-white/40 mb-4">{lang === 'ar' ? 'لا توجد نتائج مطابقة' : 'No matching results'}</p>
                             <button
                               onClick={() => {
                                 setSearchTerm('');
@@ -842,15 +911,15 @@ const filteredAndSortedSales = useMemo(() => {
                         </tr>
                       ) : (
                         filteredAndSortedSales.map((row, idx) => (
-                          <tr key={idx} className="hover:bg-gradient-to-r hover:from-blue-50 hover:to-transparent transition-all">
-                            <td className="p-5 bg-gray-50/50 text-gray-500 font-mono font-bold">
-                              <span className="bg-gray-200 px-3 py-1 rounded-lg">#{row.code}</span>
+                          <tr key={idx} className="hover:bg-gradient-to-r hover:from-blue-50 dark:hover:from-white/5 hover:to-transparent transition-all">
+                            <td className="p-5 bg-gray-50/50 dark:bg-white/[0.02] text-gray-500 dark:text-white/40 font-mono font-bold">
+                              <span className="bg-gray-200 dark:bg-white/10 px-3 py-1 rounded-lg">#{row.code}</span>
                             </td>
-                            <td className="p-5 font-black text-gray-800">{row.type_ar}</td>
-                            <td className="p-5 bg-gray-50/50 font-bold text-gray-700">{row.type_en}</td>
-                            <td className="p-5 text-blue-700 font-black text-lg">{parseFloat(row.qty).toFixed(3)}</td>
-                            <td className="p-5 bg-gray-50/50 text-gray-600 font-bold">{parseFloat(row.avg_price).toFixed(2)}</td>
-                            <td className="p-5 text-[#556B2F] font-black text-xl">{parseFloat(row.total_value).toFixed(2)}</td>
+                            <td className="p-5 font-black text-gray-800 dark:text-white">{row.type_ar}</td>
+                            <td className="p-5 bg-gray-50/50 dark:bg-white/[0.02] font-bold text-gray-700 dark:text-white/70">{row.type_en}</td>
+                            <td className="p-5 text-blue-700 dark:text-blue-400 font-black text-lg">{parseFloat(row.qty).toFixed(3)}</td>
+                            <td className="p-5 bg-gray-50/50 dark:bg-white/[0.02] text-gray-600 dark:text-white/60 font-bold">{parseFloat(row.avg_price).toFixed(2)}</td>
+                            <td className="p-5 text-[#556B2F] dark:text-[#8aab4f] font-black text-xl">{parseFloat(row.total_value).toFixed(2)}</td>
                           </tr>
                         ))
                       )}

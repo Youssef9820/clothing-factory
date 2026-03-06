@@ -13,6 +13,7 @@ const SearchableSelect = React.memo(({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [hovered, setHovered] = useState(null);
+  const [isDark, setIsDark] = useState(false);
   const containerRef = useRef(null);
   const searchRef = useRef(null);
 
@@ -30,7 +31,17 @@ const SearchableSelect = React.memo(({
     return () => document.removeEventListener('mousedown', handler);
   }, []);
 
-useEffect(() => {
+  useEffect(() => {
+    const root = document.documentElement;
+    const sync = () => setIsDark(root.classList.contains('dark'));
+    sync();
+
+    const obs = new MutationObserver(sync);
+    obs.observe(root, { attributes: true, attributeFilter: ['class'] });
+    return () => obs.disconnect();
+  }, []);
+
+  useEffect(() => {
     if (open && searchRef.current) searchRef.current.focus();
     if (!open) setHovered(null);
   }, [open]);
@@ -53,6 +64,7 @@ useEffect(() => {
   return (
     <div
       ref={containerRef}
+      data-ss-root
       className={className}
       style={{ position: 'relative', fontFamily: 'inherit' }}
     >
@@ -69,12 +81,12 @@ useEffect(() => {
           justifyContent: 'space-between',
           gap: '8px',
           padding: '10px 14px',
-          border: open ? '2px solid #556B2F' : '2px solid #e5e7eb',
+          border: open ? '2px solid #556B2F' : (isDark ? '2px solid rgba(255,255,255,0.10)' : '2px solid #e5e7eb'),
           borderRadius: '12px',
-          background: '#fff',
+          background: isDark ? '#0A0B0D' : '#fff',
           cursor: disabled ? 'not-allowed' : 'pointer',
           opacity: disabled ? 0.5 : 1,
-          boxShadow: open ? '0 0 0 4px rgba(85,107,47,0.10), 0 4px 12px rgba(0,0,0,0.08)' : '0 1px 3px rgba(0,0,0,0.05)',
+          boxShadow: open ? '0 0 0 4px rgba(85,107,47,0.10), 0 4px 12px rgba(0,0,0,0.08)' : (isDark ? '0 1px 3px rgba(0,0,0,0.35)' : '0 1px 3px rgba(0,0,0,0.05)'),
           transition: 'border-color 0.2s, box-shadow 0.2s',
           outline: 'none',         /* defeat focus-visible from Blends.css */
         }}
@@ -87,7 +99,7 @@ useEffect(() => {
           whiteSpace: 'nowrap',
           fontSize: '14px',
           fontWeight: selected ? 700 : 500,
-          color: selected ? '#3E2723' : '#9ca3af',
+          color: selected ? (isDark ? 'rgba(255,255,255,0.92)' : '#3E2723') : (isDark ? 'rgba(255,255,255,0.55)' : '#9ca3af'),
           textAlign: 'left',
         }}>
           {selected ? selected.label : placeholder}
@@ -115,8 +127,8 @@ useEffect(() => {
             top: 'calc(100% + 6px)',
             left: 0,
             minWidth: 'max(100%, 180px)',
-            background: '#fff',
-            border: '2px solid rgba(85,107,47,0.22)',
+            background: isDark ? '#0A0B0D' : '#fff',
+            border: isDark ? '2px solid rgba(255,255,255,0.10)' : '2px solid rgba(85,107,47,0.22)',
             borderRadius: '16px',
             boxShadow: '0 8px 32px rgba(0,0,0,0.13)',
             overflow: 'hidden',
@@ -130,8 +142,8 @@ useEffect(() => {
               alignItems: 'center',
               gap: '8px',
               padding: '8px 12px',
-              background: '#f5f5f3',
-              border: '1.5px solid #e5e7eb',
+              background: isDark ? 'rgba(255,255,255,0.06)' : '#f5f5f3',
+              border: isDark ? '1.5px solid rgba(255,255,255,0.10)' : '1.5px solid #e5e7eb',
               borderRadius: '10px',
             }}>
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none"
@@ -154,7 +166,7 @@ useEffect(() => {
                   background: 'transparent',
                   fontSize: '13px',
                   fontWeight: 500,
-                  color: '#374151',
+                  color: isDark ? 'rgba(255,255,255,0.85)' : '#374151',
                   fontFamily: 'inherit',
                 }}
               />
@@ -168,7 +180,7 @@ useEffect(() => {
                     border: 'none',
                     cursor: 'pointer',
                     padding: 0,
-                    color: '#9ca3af',
+                    color: isDark ? 'rgba(255,255,255,0.55)' : '#9ca3af',
                     outline: 'none',
                     display: 'flex',
                     alignItems: 'center',
@@ -185,7 +197,7 @@ useEffect(() => {
           </div>
 
           {/* Thin divider */}
-          <div style={{ height: '1px', background: '#f0efed', margin: '0 10px' }} />
+          <div style={{ height: '1px', background: isDark ? 'rgba(255,255,255,0.08)' : '#f0efed', margin: '0 10px' }} />
 
           {/* Options list */}
           <ul style={{
@@ -199,7 +211,7 @@ useEffect(() => {
               <li style={{
                 padding: '18px',
                 textAlign: 'center',
-                color: '#9ca3af',
+                color: isDark ? 'rgba(255,255,255,0.55)' : '#9ca3af',
                 fontSize: '13px',
                 fontWeight: 500,
               }}>
@@ -229,7 +241,7 @@ useEffect(() => {
                     cursor: 'pointer',
                     fontSize: '13.5px',
                     fontWeight: isSelected ? 700 : 500,
-                    color: isSelected ? '#3E2723' : '#374151',
+                    color: isSelected ? (isDark ? 'rgba(255,255,255,0.92)' : '#3E2723') : (isDark ? 'rgba(255,255,255,0.85)' : '#374151'),
                     background: isSelected
                       ? 'rgba(85,107,47,0.09)'
                       : isHov

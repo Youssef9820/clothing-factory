@@ -1,14 +1,56 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import api from '../api';
 
 // Toast notification component
 const Toast = ({ message, type, onClose }) => (
-  <div className={`fixed top-4 right-4 z-[100] animate-slide-in ${
-    type === 'success' ? 'bg-green-500' : type === 'error' ? 'bg-red-500' : 'bg-blue-500'
-  } text-white px-6 py-4 rounded-xl shadow-2xl flex items-center gap-3`}>
-    <span className="text-xl">{type === 'success' ? '✓' : type === 'error' ? '⚠' : 'ℹ'}</span>
-    <span className="font-bold">{message}</span>
-    <button onClick={onClose} className="ml-4 text-2xl hover:scale-110 transition">&times;</button>
+  <div className="fixed top-4 right-4 z-50 animate-slide-in">
+    <div className={`flex items-center gap-4 p-5 rounded-2xl shadow-2xl border min-w-[300px] max-w-md ${
+      type === 'success'
+        ? 'bg-green-50 dark:bg-green-500/10 border-green-500/30 dark:border-green-500/20'
+        : type === 'error'
+        ? 'bg-red-50 dark:bg-red-500/10 border-red-500/30 dark:border-red-500/20'
+        : 'bg-blue-50 dark:bg-blue-500/10 border-blue-500/30 dark:border-blue-500/20'
+    }`}>
+      <div className={`w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 ${
+        type === 'success'
+          ? 'bg-green-500'
+          : type === 'error'
+          ? 'bg-red-500'
+          : 'bg-blue-500'
+      }`}>
+        <i className={`fa-solid ${
+          type === 'success' ? 'fa-check' : type === 'error' ? 'fa-xmark' : 'fa-info'
+        } text-white text-2xl`}></i>
+      </div>
+      <div className="flex-1">
+        <p className={`font-black text-sm mb-1 ${
+          type === 'success' ? 'text-green-900 dark:text-green-200' : type === 'error' ? 'text-red-900 dark:text-red-200' : 'text-blue-900 dark:text-blue-200'
+        }`}>
+          {type === 'success'
+            ? 'Success!'
+            : type === 'error'
+            ? 'Error!'
+            : 'Info'}
+        </p>
+        <p className={`text-sm font-semibold ${
+          type === 'success' ? 'text-green-700 dark:text-green-200/80' : type === 'error' ? 'text-red-700 dark:text-red-200/80' : 'text-blue-700 dark:text-blue-200/80'
+        }`}>
+          {message}
+        </p>
+      </div>
+      <button
+        onClick={onClose}
+        className={`w-8 h-8 rounded-lg flex items-center justify-center transition-all ${
+          type === 'success'
+            ? 'hover:bg-green-100 dark:hover:bg-green-500/20 text-green-600 dark:text-green-200'
+            : type === 'error'
+            ? 'hover:bg-red-100 dark:hover:bg-red-500/20 text-red-600 dark:text-red-200'
+            : 'hover:bg-blue-100 dark:hover:bg-blue-500/20 text-blue-600 dark:text-blue-200'
+        }`}
+      >
+        <i className="fa-solid fa-times"></i>
+      </button>
+    </div>
   </div>
 );
 
@@ -128,10 +170,12 @@ const translations = {
 };
 
 
-const App = () => {
-  const [lang, setLang] = useState(localStorage.getItem('patria_lang') || 'en');
+const App = ({ lang }) => {
   const [types, setTypes] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [selectedMonth, setSelectedMonth] = useState(2);
+  const [selectedYear, setSelectedYear] = useState(2026);
+  const [availableDates, setAvailableDates] = useState({ months: [], years: [], months_by_year: {} });
   const [showTypeModal, setShowTypeModal] = useState(false);
   const [showBatchModal, setShowBatchModal] = useState(false);
   const [newTypeName, setNewTypeName] = useState("");
@@ -141,6 +185,8 @@ const App = () => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [toast, setToast] = useState(null);
   const [formErrors, setFormErrors] = useState({});
+  const [pageSize, setPageSize] = useState(10);
+  const [currentPage, setCurrentPage] = useState(1);
   
   const [newBatch, setNewBatch] = useState({
     coffee_type: "",
@@ -151,16 +197,68 @@ const App = () => {
   });
 // --- Opening Stock State ---
   const [initBalModal, setInitBalModal] = useState({ isOpen: false, item: null });
-  const [initBalData, setInitBalData] = useState({ weight: '', price: '', date: new Date().toISOString().split('T')[0] });
+  const fetchSeqRef = useRef(0);
+  const getDefaultDateForSelectedMonth = useCallback(() => {
+    // Use today's day number, but force the month/year to the selected period
+    const now = new Date();
+    const d = new Date(selectedYear, selectedMonth - 1, 1);
+    const daysInMonth = new Date(selectedYear, selectedMonth, 0).getDate();
+    d.setDate(Math.min(now.getDate(), daysInMonth));
+    return d.toISOString().split('T')[0];
+  }, [selectedMonth, selectedYear]);
 
-  useEffect(() => {
-    localStorage.setItem('patria_lang', lang);
-    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
-  }, [lang]);
+  const [initBalData, setInitBalData] = useState(() => ({
+    weight: '',
+    price: '',
+    date: getDefaultDateForSelectedMonth(),
+  }));
 
   const t = translations[lang];
 
-  useEffect(() => { fetchData(); }, []);
+  useEffect(() => {
+    const fetchAvailableDates = async () => {
+      try {
+        const res = await api.get('/api/products/reports/available-dates/');
+        const payload = res.data || {};
+        setAvailableDates(payload);
+
+        const years = payload.years || [];
+        const monthsByYear = payload.months_by_year || {};
+        const today = new Date();
+        const currYear = today.getFullYear();
+        const currMonth = today.getMonth() + 1;
+
+        let initYear;
+        let initMonth;
+        const currMonths = monthsByYear[String(currYear)] || [];
+        if (years.includes(currYear) && currMonths.includes(currMonth)) {
+          initYear = currYear;
+          initMonth = currMonth;
+        } else {
+          initYear = years.length ? years[years.length - 1] : 2026;
+          const initMonths = monthsByYear[String(initYear)] || payload.months || [2];
+          initMonth = initMonths.length ? initMonths[initMonths.length - 1] : 2;
+        }
+
+        setSelectedYear(initYear);
+        setSelectedMonth(initMonth);
+      } catch {
+        setAvailableDates({ months: [2], years: [2026], months_by_year: { '2026': [2] } });
+        setSelectedYear(2026);
+        setSelectedMonth(2);
+      }
+    };
+
+    fetchAvailableDates();
+  }, []);
+
+  useEffect(() => {
+    const monthsForYear =
+      availableDates.months_by_year?.[String(selectedYear)] || availableDates.months || [];
+    if (monthsForYear.length && !monthsForYear.includes(selectedMonth)) {
+      setSelectedMonth(monthsForYear[0]);
+    }
+  }, [availableDates, selectedYear, selectedMonth]);
 
   // Memoized calculations
   const totalDebt = useMemo(() => 
@@ -173,23 +271,48 @@ const App = () => {
     [types]
   );
 
+  const totalTypes = types.length;
+  const totalPages = Math.max(1, Math.ceil(totalTypes / (pageSize || 1)));
+  const safeCurrentPage = Math.min(currentPage, totalPages);
+  const paginatedTypes = types.slice(
+    (safeCurrentPage - 1) * (pageSize || 1),
+    safeCurrentPage * (pageSize || 1)
+  );
+
+  useEffect(() => {
+    setCurrentPage(1);
+    setExpandedRows({});
+  }, [pageSize, totalTypes]);
+
   const showToast = (message, type = 'success') => {
     setToast({ message, type });
     setTimeout(() => setToast(null), 3000);
   };
 
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
+    const seq = ++fetchSeqRef.current;
     setLoading(true);
     try {
-      const res = await api.get('/api/products/flavors/');
-      setTypes(res.data);
+      const res = await api.get(`/api/products/flavors/?month=${selectedMonth}&year=${selectedYear}`);
+      if (seq === fetchSeqRef.current) {
+        setTypes(res.data);
+      }
     } catch (err) {
-      showToast(t.errorFetchData, 'error');
+      if (seq === fetchSeqRef.current) {
+        showToast(t.errorFetchData, 'error');
+      }
       console.error("Fetch error:", err);
     } finally {
-      setLoading(false);
+      if (seq === fetchSeqRef.current) {
+        setLoading(false);
+      }
     }
-  };
+  }, [selectedMonth, selectedYear, t.errorFetchData]);
+
+  useEffect(() => { fetchData(); }, [fetchData]);
+
+  const months = (availableDates.months_by_year?.[String(selectedYear)] || availableDates.months || []);
+  const years = (availableDates.years || [2026]);
 
   const validateTypeName = (name) => {
     if (!name || name.trim().length === 0) {
@@ -262,7 +385,7 @@ const App = () => {
 try {
       await api.post('/api/products/flavor-batches/', {
         flavor_type: newBatch.coffee_type, // Changed key to flavor_type
-        date: new Date().toISOString().split('T')[0],
+        date: getDefaultDateForSelectedMonth(),
         weight_kg: parseFloat(newBatch.weight_kg),
         price_per_kg: parseFloat(newBatch.price_per_kg),
         total_cost: parseFloat(newBatch.total_cost),
@@ -326,33 +449,31 @@ try {
       
       showToast(lang === 'ar' ? 'تم إضافة الرصيد الافتتاحي بنجاح' : 'Opening stock added successfully', 'success');
       setInitBalModal({ isOpen: false, item: null });
-      setInitBalData({ weight: '', price: '', date: new Date().toISOString().split('T')[0] });
+      setInitBalData({ weight: '', price: '', date: getDefaultDateForSelectedMonth() });
       fetchData();
     } catch (err) {
       showToast(lang === 'ar' ? 'فشل إضافة الرصيد' : 'Failed to add stock', 'error');
-    } finally {
       setLoading(false);
     }
   };
 
-const handleOpenInitBal = (typeItem) => {
+  const handleOpenInitBal = (typeItem) => {
     // Check if this flavor type already has an opening stock batch
-    // We look inside the batches array attached to the FlavorType
     const existingBatch = typeItem.batches?.find(b => b.is_opening_stock);
 
     if (existingBatch) {
       // Pre-fill data with existing values
       setInitBalData({
-        weight: existingBatch.weight_kg, 
+        weight: existingBatch.weight_kg,
         price: existingBatch.price_per_kg,
-        date: existingBatch.date
+        date: existingBatch.date,
       });
     } else {
       // Reset to empty for new entry
-      setInitBalData({ 
-        weight: '', 
-        price: '', 
-        date: new Date().toISOString().split('T')[0] 
+      setInitBalData({
+        weight: '',
+        price: '',
+        date: getDefaultDateForSelectedMonth(),
       });
     }
 
@@ -377,29 +498,49 @@ const handleOpenInitBal = (typeItem) => {
   };
 
   return (
-  <div className={`min-h-screen bg-[#F3F4F6] ${lang === 'ar' ? 'font-arabic' : ''}`} dir={lang === 'ar' ? 'rtl' : 'ltr'}>
-      
-
-
-      <div className="max-w-7xl mx-auto space-y-6 p-4 md:p-8">
-
-
+    <div className={`${lang === 'ar' ? 'font-arabic' : ''}`} dir={lang === 'ar' ? 'rtl' : 'ltr'}>
+      {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
+      <div className="max-w-7xl mx-auto space-y-6 px-4 py-8 pb-24">
         {/* Header Card */}
-        <div className="bg-white p-6 rounded-2xl shadow-lg flex justify-between items-center border border-gray-200 hover:shadow-xl transition-shadow duration-300">
-          <h2 className="font-bold text-3xl text-[#3E2723] flex items-center gap-3">
-            <span className="text-4xl">☕</span>
+        <div className="bg-[#FBF8F1] dark:bg-[#0A0B0D] p-6 rounded-3xl shadow-lg flex flex-col lg:flex-row lg:justify-between lg:items-center gap-4 border border-black/10 dark:border-white/10 hover:shadow-xl transition-shadow duration-300">
+          <h2 className="font-black text-3xl sm:text-4xl text-[#1D1510] dark:text-white tracking-tight flex items-center gap-3">
+            <span className="bg-[#556B2F] dark:bg-red-600 text-white p-3 rounded-2xl shadow-lg border border-black/10 dark:border-white/10">
+              <span className="text-xl">☕</span>
+            </span>
             {t.title}
           </h2>
-          <div className="flex gap-3">
-            <button 
-              onClick={() => setShowTypeModal(true)} 
-              className="bg-[#3E2723] text-white px-5 py-3 rounded-xl font-bold hover:bg-black hover:scale-105 transition-all duration-300 shadow-md hover:shadow-lg"
+          <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center w-full lg:w-auto">
+            <div className="flex gap-2 flex-1 sm:flex-initial">
+              <select
+                value={selectedMonth}
+                onChange={(e) => setSelectedMonth(parseInt(e.target.value))}
+                className="p-2 border-2 border-gray-200 dark:border-white/15 rounded-xl font-bold text-gray-700 dark:text-white outline-none focus:border-purple-500 dark:focus:border-purple-400 bg-white dark:bg-white/5 flex-1"
+              >
+                {months.map(m => (
+                  <option key={m} value={m} className="bg-white dark:bg-[#0A0B0D] text-gray-900 dark:text-white">
+                    {new Date(2000, m - 1).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-US', { month: 'long' })}
+                  </option>
+                ))}
+              </select>
+              <select
+                value={selectedYear}
+                onChange={(e) => setSelectedYear(parseInt(e.target.value))}
+                className="p-2 border-2 border-gray-200 dark:border-white/15 rounded-xl font-bold text-gray-700 dark:text-white outline-none focus:border-[#556B2F] dark:focus:border-red-400 bg-white dark:bg-white/5"
+              >
+                {years.map(y => (
+                  <option key={y} value={y} className="bg-white dark:bg-[#0A0B0D] text-gray-900 dark:text-white">{y}</option>
+                ))}
+              </select>
+            </div>
+            <button
+              onClick={() => setShowTypeModal(true)}
+              className="bg-[#3E2723] dark:bg-white/10 text-white dark:text-white px-5 py-3 rounded-2xl font-black hover:bg-black dark:hover:bg-white/15 transition-all duration-300 shadow-md hover:shadow-lg border border-black/10 dark:border-white/10"
             >
               {t.addType}
             </button>
             <button 
               onClick={() => setShowBatchModal(true)} 
-              className="bg-[#556B2F] text-white px-5 py-3 rounded-xl font-bold hover:bg-[#3e4f21] hover:scale-105 transition-all duration-300 shadow-md hover:shadow-lg"
+              className="bg-[#556B2F] dark:bg-red-600 text-white px-5 py-3 rounded-2xl font-black hover:bg-[#4A5F29] dark:hover:bg-red-700 transition-all duration-300 shadow-md hover:shadow-lg border border-black/10 dark:border-white/10"
             >
               {t.addInventory}
             </button>
@@ -408,24 +549,66 @@ const handleOpenInitBal = (typeItem) => {
 
         {/* Stats Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="bg-white p-6 rounded-2xl shadow-lg border-l-8 border-red-600 hover:shadow-xl transition-all duration-300 hover:scale-[1.02]">
-            <p className="text-xs text-gray-400 font-bold uppercase mb-2">{t.totalDebt}</p>
-            <p className="text-3xl font-black text-red-600">{totalDebt.toFixed(2)} EGP</p>
+          <div className="bg-[#FBF8F1] dark:bg-[#0A0B0D] p-6 rounded-3xl shadow-lg border border-black/10 dark:border-white/10 hover:shadow-xl transition-all duration-300">
+            <p className="text-xs text-gray-500 dark:text-white/50 font-black uppercase mb-2">{t.totalDebt}</p>
+            <p className="text-3xl font-black text-red-600 dark:text-red-300">{totalDebt.toFixed(2)} EGP</p>
           </div>
-          <div className="bg-white p-6 rounded-2xl shadow-lg border-l-8 border-[#556B2F] hover:shadow-xl transition-all duration-300 hover:scale-[1.02]">
-            <p className="text-xs text-gray-400 font-bold uppercase mb-2">{t.totalValue}</p>
-            <p className="text-3xl font-black text-[#556B2F]">{totalValue.toFixed(2)} EGP</p>
+          <div className="bg-[#FBF8F1] dark:bg-[#0A0B0D] p-6 rounded-3xl shadow-lg border border-black/10 dark:border-white/10 hover:shadow-xl transition-all duration-300">
+            <p className="text-xs text-gray-500 dark:text-white/50 font-black uppercase mb-2">{t.totalValue}</p>
+            <p className="text-3xl font-black text-[#556B2F] dark:text-green-300">{totalValue.toFixed(2)} EGP</p>
+          </div>
+        </div>
+
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="text-sm font-bold text-gray-600 dark:text-white/70">
+            {lang === 'ar' ? 'النتائج:' : 'Results:'} {totalTypes}
+          </div>
+
+          <div className="flex gap-2 items-center flex-wrap">
+            <label className="text-xs font-bold text-gray-500 dark:text-white/60 uppercase">
+              {lang === 'ar' ? 'حجم الصفحة' : 'Page Size'}
+            </label>
+            <select
+              value={pageSize}
+              onChange={(e) => setPageSize(parseInt(e.target.value))}
+              className="p-2.5 border-2 border-gray-200 dark:border-white/15 rounded-xl font-bold text-gray-700 dark:text-white outline-none focus:border-purple-500 dark:focus:border-purple-400 bg-white dark:bg-white/5"
+            >
+              <option value={5} className="bg-white dark:bg-[#0A0B0D] text-gray-900 dark:text-white">5</option>
+              <option value={10} className="bg-white dark:bg-[#0A0B0D] text-gray-900 dark:text-white">10</option>
+              <option value={20} className="bg-white dark:bg-[#0A0B0D] text-gray-900 dark:text-white">20</option>
+              <option value={50} className="bg-white dark:bg-[#0A0B0D] text-gray-900 dark:text-white">50</option>
+            </select>
+
+            <div className="flex gap-2">
+              <button
+                onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                disabled={safeCurrentPage <= 1}
+                className="px-4 py-2 rounded-xl font-bold text-sm transition-all bg-black/5 dark:bg-white/10 text-gray-700 dark:text-white hover:bg-black/10 dark:hover:bg-white/15 disabled:opacity-50 disabled:cursor-not-allowed border border-black/10 dark:border-white/10"
+              >
+                {lang === 'ar' ? 'السابق' : 'Prev'}
+              </button>
+              <div className="px-4 py-2 rounded-xl font-bold text-sm bg-white dark:bg-white/5 text-gray-700 dark:text-white border border-black/10 dark:border-white/10">
+                {safeCurrentPage} / {totalPages}
+              </div>
+              <button
+                onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                disabled={safeCurrentPage >= totalPages}
+                className="px-4 py-2 rounded-xl font-bold text-sm transition-all bg-black/5 dark:bg-white/10 text-gray-700 dark:text-white hover:bg-black/10 dark:hover:bg-white/15 disabled:opacity-50 disabled:cursor-not-allowed border border-black/10 dark:border-white/10"
+              >
+                {lang === 'ar' ? 'التالي' : 'Next'}
+              </button>
+            </div>
           </div>
         </div>
 
         {/* Table Area */}
-        <div className="bg-white rounded-2xl shadow-xl overflow-hidden border border-gray-300">
+        <div className="bg-[#FBF8F1] dark:bg-[#0A0B0D] rounded-3xl shadow-xl overflow-hidden border border-black/10 dark:border-white/10">
           {loading ? (
             <LoadingSpinner />
           ) : types.length === 0 ? (
             <div className="p-20 text-center">
               <div className="text-6xl mb-4">📦</div>
-              <p className="text-gray-400 font-bold text-lg">{t.noData}</p>
+              <p className="text-gray-500 dark:text-white/60 font-bold text-lg">{t.noData}</p>
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -438,24 +621,24 @@ const handleOpenInitBal = (typeItem) => {
                     <th className="px-6 py-4 font-bold">{t.actions}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-200 text-center">
-                  {types.map(type => (
+                <tbody className="divide-y divide-black/5 dark:divide-white/10 text-center">
+                  {paginatedTypes.map(type => (
                     <React.Fragment key={type.id}>
-                      <tr className="hover:bg-gray-50 transition-colors duration-200">
-                        <td className="px-6 py-5 font-bold text-[#3E2723]">{type.name}</td>
-                        <td className="px-6 py-5 font-black text-xl text-gray-700">{type.total_weight || 0} kg</td>
-                        <td className="px-6 py-5 font-bold text-[#556B2F]">{type.total_value || 0} EGP</td>
+                      <tr className="hover:bg-black/5 dark:hover:bg-white/5 transition-colors duration-200">
+                        <td className="px-6 py-5 font-black text-[#1D1510] dark:text-white">{type.name}</td>
+                        <td className="px-6 py-5 font-black text-xl text-gray-700 dark:text-white/80">{type.total_weight || 0} kg</td>
+                        <td className="px-6 py-5 font-black text-[#556B2F] dark:text-green-300">{type.total_value || 0} EGP</td>
                         <td className="px-6 py-5 flex items-center justify-center gap-2">
 <button 
                             onClick={() => handleOpenInitBal(type)}
-                            className="bg-purple-100 text-purple-600 px-3 py-2 rounded-lg font-bold hover:bg-purple-600 hover:text-white transition-all shadow-sm"                            title={lang === 'ar' ? 'رصيد أول المدة' : 'Opening Stock'}
+                            className="bg-purple-100 dark:bg-purple-500/10 text-purple-600 dark:text-purple-200 px-3 py-2 rounded-xl font-bold hover:bg-purple-600 dark:hover:bg-purple-600/80 hover:text-white transition-all shadow-sm border border-black/5 dark:border-white/10"                            title={lang === 'ar' ? 'رصيد أول المدة' : 'Opening Stock'}
                           >
                             <i className="fa-solid fa-box-archive"></i>
                           </button>
 
                           <button 
                             onClick={() => setExpandedRows({...expandedRows, [type.id]: !expandedRows[type.id]})} 
-                            className="bg-[#F3F4F6] px-4 py-2 rounded-lg font-bold border hover:bg-[#3E2723] hover:text-white transition-all duration-300 hover:scale-105 shadow-sm"
+                            className="bg-black/5 dark:bg-white/10 px-4 py-2 rounded-xl font-bold border border-black/10 dark:border-white/10 hover:bg-[#3E2723] dark:hover:bg-white/15 hover:text-white transition-all duration-300 hover:scale-105 shadow-sm text-gray-700 dark:text-white"
                           >
                             {expandedRows[type.id] ? t.close : t.details}
                           </button>
@@ -463,23 +646,23 @@ const handleOpenInitBal = (typeItem) => {
                       </tr>
                       
                       {expandedRows[type.id] && (
-                        <tr className="bg-gradient-to-br from-[#FAF9F6] to-[#F3F4F6]">
+                        <tr className="bg-black/5 dark:bg-white/5">
                           <td colSpan="4" className="p-6">
-                            <div className="bg-white border-2 border-dashed border-gray-300 rounded-xl p-6 shadow-inner">
-                              <h4 className="font-bold mb-4 text-[#3E2723] border-b-2 pb-3 flex justify-between items-center">
+                            <div className="bg-white/70 dark:bg-white/5 border border-black/10 dark:border-white/10 rounded-3xl p-6 shadow-inner">
+                              <h4 className="font-black mb-4 text-[#1D1510] dark:text-white border-b border-black/10 dark:border-white/10 pb-3 flex justify-between items-center">
                                 <span className="text-lg">{t.activityHistory}</span>
-                                <span className="text-xs text-gray-400 bg-gray-100 px-3 py-1 rounded-full">ID: {type.id}</span>
+                                <span className="text-xs text-gray-400 dark:text-white/40 bg-black/5 dark:bg-white/10 px-3 py-1 rounded-full border border-black/10 dark:border-white/10">ID: {type.id}</span>
                               </h4>
                               
                               {(!type.batches || type.batches.length === 0) ? (
-                                <div className="text-center py-8 text-gray-400">
+                                <div className="text-center py-8 text-gray-400 dark:text-white/40">
                                   <div className="text-4xl mb-2">📭</div>
                                   <p>{t.noBatches}</p>
                                 </div>
                               ) : (
                                 <div className="overflow-x-auto">
                                   <table className="w-full text-sm">
-                                    <thead className="text-gray-500 border-b-2">
+                                    <thead className="text-gray-500 dark:text-white/60 border-b border-black/10 dark:border-white/10">
                                       <tr>
                                         <th className="pb-3 text-start px-2">{t.date}</th>
                                         <th className="pb-3 text-center px-2">{t.qty}</th>
@@ -504,8 +687,8 @@ const handleOpenInitBal = (typeItem) => {
     
     return (
       <React.Fragment key={index}>
-        <tr className={`border-t transition-colors ${isOpening ? 'bg-purple-50 hover:bg-purple-100' : 'hover:bg-gray-50'}`}>
-          <td className="py-4 px-2 text-start text-gray-600 font-medium">
+        <tr className={`border-t transition-colors ${isOpening ? 'bg-purple-50 dark:bg-purple-500/10 hover:bg-purple-100 dark:hover:bg-purple-500/15' : 'hover:bg-black/5 dark:hover:bg-white/5'} border-black/5 dark:border-white/10`}>
+          <td className="py-4 px-2 text-start text-gray-600 dark:text-white/70 font-medium">
             <div className="flex flex-col gap-1">
               <span>{batch.date}</span>
               {isOpening && (
@@ -517,11 +700,11 @@ const handleOpenInitBal = (typeItem) => {
           </td>
           <td className="py-4 px-2 text-center">
             <div className="font-bold text-[#556B2F]">{batch.weight_kg} kg</div>
-            <div className="text-[10px] text-gray-400">{lang === 'ar' ? 'متبقي من الشحنة' : 'Remaining in Stock'}</div>
+            <div className="text-[10px] text-gray-400 dark:text-white/40">{lang === 'ar' ? 'متبقي من الشحنة' : 'Remaining in Stock'}</div>
           </td>
-          <td className="py-4 px-2 text-center text-gray-500">{batch.price_per_kg} EGP</td>
+          <td className="py-4 px-2 text-center text-gray-500 dark:text-white/60">{batch.price_per_kg} EGP</td>
           <td className="py-4 px-2 text-center">
-            <div className="font-black text-[#3E2723]">{currentValue.toFixed(2)} EGP</div>
+            <div className="font-black text-[#1D1510] dark:text-white">{currentValue.toFixed(2)} EGP</div>
             <div className="text-[10px] text-blue-500 uppercase font-bold">{lang === 'ar' ? 'قيمة المتبقي' : 'Value of Stock'}</div>
           </td>
           <td className="py-4 px-2 text-center">
@@ -530,13 +713,13 @@ const handleOpenInitBal = (typeItem) => {
                 <span className="text-red-600 font-bold bg-red-50 px-2 py-0.5 rounded text-xs">{remainingDebt.toFixed(2)}</span>
                 <button 
                   onClick={() => openSettleModal(batch.id, remainingDebt)} 
-                  className="bg-red-100 text-red-700 px-3 py-1 rounded-lg text-[10px] font-black hover:bg-red-600 hover:text-white transition-all"
+                  className="bg-red-100 dark:bg-red-500/10 text-red-700 dark:text-red-200 px-3 py-1 rounded-xl text-[10px] font-black hover:bg-red-600 dark:hover:bg-red-600/80 hover:text-white transition-all border border-black/5 dark:border-white/10"
                 >
                   {t.settle}
                 </button>
               </div>
             ) : (
-              <span className="text-green-600 font-bold bg-green-50 px-3 py-1 rounded-full text-xs">✓ {t.paid}</span>
+              <span className="text-green-600 dark:text-green-300 font-bold bg-green-50 dark:bg-green-500/10 px-3 py-1 rounded-full text-xs border border-black/5 dark:border-white/10">✓ {t.paid}</span>
             )}
           </td>
         </tr>
@@ -545,13 +728,13 @@ const handleOpenInitBal = (typeItem) => {
                                             {batch.usages && batch.usages.length > 0 && (
                                             <tr>
                                                 <td colSpan="5" className="px-8 pb-4">
-                                                <div className="bg-gray-100/50 rounded-xl p-3 border-l-4 border-blue-400">
+                                                <div className="bg-black/5 dark:bg-white/5 rounded-xl p-3 border-l-4 border-blue-400 dark:border-blue-300">
                                                     <p className="text-[10px] font-black text-gray-400 uppercase mb-2 tracking-widest">
                                                     {lang === 'ar' ? 'سجل السحب للتوليف (FIFO):' : 'FIFO Deduction History:'}
                                                     </p>
                                                     <div className="space-y-1">
                                                     {batch.usages.map((u, i) => (
-                                                        <div key={i} className="flex justify-between text-xs border-b border-gray-200 pb-1">
+                                                        <div key={i} className="flex justify-between text-xs border-b border-black/10 dark:border-white/10 pb-1">
                                                         <span className="text-gray-600 italic">{u.usage_date} - {lang === 'ar' ? 'توليفة' : 'Blend'}: <b className="text-[#3E2723]">{u.blend_name}</b></span>
                                                         <span className="font-black text-red-500">-{u.weight_used} kg</span>
                                                     </div>
@@ -584,8 +767,8 @@ const handleOpenInitBal = (typeItem) => {
       {/* MODAL 1: ADD TYPE */}
       {showTypeModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-fade-in">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden animate-scale-in">
-            <div className="bg-[#3E2723] p-5 text-white flex justify-between items-center">
+          <div className="bg-white dark:bg-[#0A0B0D] rounded-3xl shadow-2xl w-full max-w-md overflow-hidden animate-scale-in border border-black/10 dark:border-white/10">
+            <div className="bg-[#3E2723] dark:bg-white/10 p-5 text-white flex justify-between items-center border-b border-black/10 dark:border-white/10">
               <h3 className="font-bold text-xl">{t.addType}</h3>
               <button 
                 onClick={() => {
@@ -603,7 +786,7 @@ const handleOpenInitBal = (typeItem) => {
                 type="text" 
                 value={newTypeName} 
                 onChange={(e) => setNewTypeName(e.target.value)} 
-                className={`w-full border-2 p-4 rounded-xl mb-2 outline-none focus:border-[#556B2F] transition-all ${
+                className={`w-full border-2 p-4 rounded-2xl mb-2 outline-none focus:border-[#556B2F] dark:focus:border-red-400 transition-all bg-white dark:bg-white/5 text-[#1D1510] dark:text-white border-gray-200 dark:border-white/15 ${
                   formErrors.name ? 'border-red-500' : ''
                 }`}
                 placeholder={t.typeNamePlaceholder}
@@ -619,13 +802,13 @@ const handleOpenInitBal = (typeItem) => {
                     setFormErrors({});
                     setNewTypeName("");
                   }}
-                  className="flex-1 bg-gray-200 text-gray-700 py-4 rounded-xl font-bold hover:bg-gray-300 transition-all"
+                  className="flex-1 bg-black/5 dark:bg-white/10 text-gray-700 dark:text-white py-4 rounded-2xl font-black hover:bg-black/10 dark:hover:bg-white/15 transition-all border border-black/10 dark:border-white/10"
                 >
                   {t.cancel}
                 </button>
                 <button 
                   onClick={handleSaveType} 
-                  className="flex-1 bg-[#3E2723] text-white py-4 rounded-xl font-bold hover:bg-black transition-all hover:scale-105"
+                  className="flex-1 bg-[#3E2723] dark:bg-red-600 text-white py-4 rounded-2xl font-black hover:bg-black dark:hover:bg-red-700 transition-all border border-black/10 dark:border-white/10"
                 >
                   {t.save}
                 </button>
@@ -638,8 +821,8 @@ const handleOpenInitBal = (typeItem) => {
       {/* MODAL 2: ADD INVENTORY (BATCH) */}
       {showBatchModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-fade-in">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden animate-scale-in">
-            <div className="bg-[#556B2F] p-5 text-white flex justify-between items-center">
+          <div className="bg-white dark:bg-[#0A0B0D] rounded-3xl shadow-2xl w-full max-w-lg overflow-hidden animate-scale-in border border-black/10 dark:border-white/10">
+            <div className="bg-[#556B2F] dark:bg-red-600 p-5 text-white flex justify-between items-center border-b border-black/10 dark:border-white/10">
               <h3 className="font-bold text-xl">{t.addInventory}</h3>
               <button 
                 onClick={() => {
@@ -655,12 +838,14 @@ const handleOpenInitBal = (typeItem) => {
             <div className="p-8 space-y-4 text-sm">
               <div>
                 <select 
-                  className={`w-full border-2 p-3 rounded-xl ${formErrors.coffee_type ? 'border-red-500' : ''}`}
+                  className={`w-full border-2 p-3 rounded-2xl bg-white dark:bg-white/5 text-[#1D1510] dark:text-white border-gray-200 dark:border-white/15 outline-none focus:border-[#556B2F] dark:focus:border-red-400 ${formErrors.coffee_type ? 'border-red-500' : ''}`}
                   value={newBatch.coffee_type}
                   onChange={(e) => setNewBatch({...newBatch, coffee_type: e.target.value})}
                 >
-                  <option value="">-- {t.selectType} --</option>
-                  {types.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+                  <option value="" className="bg-white dark:bg-[#0A0B0D] text-gray-900 dark:text-white">-- {t.selectType} --</option>
+                  {types.map(t => (
+                    <option key={t.id} value={t.id} className="bg-white dark:bg-[#0A0B0D] text-gray-900 dark:text-white">{t.name}</option>
+                  ))}
                 </select>
                 {formErrors.coffee_type && (
                   <p className="text-red-500 text-xs mt-1">{formErrors.coffee_type}</p>
@@ -673,7 +858,7 @@ const handleOpenInitBal = (typeItem) => {
                     type="number" 
                     value={newBatch.weight_kg}
                     placeholder={t.weightKg}
-                    className={`w-full border-2 p-3 rounded-xl ${formErrors.weight_kg ? 'border-red-500' : ''}`}
+                    className={`w-full border-2 p-3 rounded-2xl bg-white dark:bg-white/5 text-[#1D1510] dark:text-white border-gray-200 dark:border-white/15 outline-none focus:border-[#556B2F] dark:focus:border-red-400 ${formErrors.weight_kg ? 'border-red-500' : ''}`}
                     onChange={(e) => updatePrice('weight_kg', e.target.value)} 
                   />
                   {formErrors.weight_kg && (
@@ -685,7 +870,7 @@ const handleOpenInitBal = (typeItem) => {
                     type="number" 
                     value={newBatch.price_per_kg} 
                     placeholder={t.pricePer}
-                    className={`w-full border-2 p-3 rounded-xl ${formErrors.price_per_kg ? 'border-red-500' : ''}`}
+                    className={`w-full border-2 p-3 rounded-2xl bg-white dark:bg-white/5 text-[#1D1510] dark:text-white border-gray-200 dark:border-white/15 outline-none focus:border-[#556B2F] dark:focus:border-red-400 ${formErrors.price_per_kg ? 'border-red-500' : ''}`}
                     onChange={(e) => updatePrice('price_per_kg', e.target.value)} 
                   />
                   {formErrors.price_per_kg && (
@@ -698,24 +883,24 @@ const handleOpenInitBal = (typeItem) => {
                 type="number" 
                 value={newBatch.total_cost} 
                 placeholder={t.totalCost}
-                className="w-full border-2 p-3 rounded-xl font-bold bg-gray-50" 
+                className="w-full border-2 p-3 rounded-2xl font-black bg-black/5 dark:bg-white/10 text-[#1D1510] dark:text-white border-gray-200 dark:border-white/15 outline-none focus:border-[#556B2F] dark:focus:border-red-400" 
                 onChange={(e) => updatePrice('total_cost', e.target.value)} 
               />
               
-              <div className="bg-red-50 p-4 rounded-xl border border-red-100">
-                <label className="block text-xs font-bold text-red-800 uppercase mb-2">
+              <div className="bg-red-50 dark:bg-red-500/10 p-4 rounded-2xl border border-red-100 dark:border-red-500/20">
+                <label className="block text-xs font-black text-red-800 dark:text-red-200 uppercase mb-2">
                   {t.paymentStatus}
                 </label>
                 <div className="flex gap-2 mb-3">
                   <button 
                     onClick={() => setNewBatch({...newBatch, paid_amount: newBatch.total_cost})} 
-                    className="bg-green-600 text-white text-xs px-3 py-2 rounded-lg font-bold hover:bg-green-700 transition-all hover:scale-105"
+                    className="bg-green-600 text-white text-xs px-3 py-2 rounded-xl font-black hover:bg-green-700 transition-all border border-black/10 dark:border-white/10"
                   >
                     {t.fullPayment}
                   </button>
                   <button 
                     onClick={() => setNewBatch({...newBatch, paid_amount: "0"})} 
-                    className="bg-red-600 text-white text-xs px-3 py-2 rounded-lg font-bold hover:bg-red-700 transition-all hover:scale-105"
+                    className="bg-red-600 text-white text-xs px-3 py-2 rounded-xl font-black hover:bg-red-700 transition-all border border-black/10 dark:border-white/10"
                   >
                     {t.fullCredit}
                   </button>
@@ -725,7 +910,7 @@ const handleOpenInitBal = (typeItem) => {
                     type="number" 
                     value={newBatch.paid_amount}
                     onChange={(e) => setNewBatch({...newBatch, paid_amount: e.target.value})}
-                    className={`w-full border-2 p-2 rounded-lg text-sm ${formErrors.paid_amount ? 'border-red-500' : ''}`}
+                    className={`w-full border-2 p-3 rounded-2xl text-sm bg-white dark:bg-white/5 text-[#1D1510] dark:text-white border-gray-200 dark:border-white/15 outline-none focus:border-[#556B2F] dark:focus:border-red-400 ${formErrors.paid_amount ? 'border-red-500' : ''}`}
                     placeholder={t.orEnter}
                   />
                   {formErrors.paid_amount && (
@@ -741,13 +926,13 @@ const handleOpenInitBal = (typeItem) => {
                     setFormErrors({});
                     setNewBatch({ coffee_type: "", weight_kg: "", price_per_kg: "", total_cost: "", paid_amount: "" });
                   }}
-                  className="flex-1 bg-gray-200 text-gray-700 py-4 rounded-xl font-bold hover:bg-gray-300 transition-all"
+                  className="flex-1 bg-black/5 dark:bg-white/10 text-gray-700 dark:text-white py-4 rounded-2xl font-black hover:bg-black/10 dark:hover:bg-white/15 transition-all border border-black/10 dark:border-white/10"
                 >
                   {t.cancel}
                 </button>
                 <button 
                   onClick={handleSaveBatch} 
-                  className="flex-1 bg-[#556B2F] text-white py-4 rounded-xl font-bold text-lg hover:bg-black transition-all hover:scale-105"
+                  className="flex-1 bg-[#556B2F] dark:bg-red-600 text-white py-4 rounded-2xl font-black text-lg hover:bg-black dark:hover:bg-red-700 transition-all border border-black/10 dark:border-white/10"
                 >
                   {t.save}
                 </button>
@@ -760,8 +945,8 @@ const handleOpenInitBal = (typeItem) => {
       {/* MODAL 3: SETTLE PAYMENT */}
       {showSettleModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-fade-in">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden animate-scale-in">
-            <div className="bg-[#3E2723] p-5 text-white flex justify-between items-center">
+          <div className="bg-white dark:bg-[#0A0B0D] rounded-3xl shadow-2xl w-full max-w-md overflow-hidden animate-scale-in border border-black/10 dark:border-white/10">
+            <div className="bg-[#3E2723] dark:bg-white/10 p-5 text-white flex justify-between items-center border-b border-black/10 dark:border-white/10">
               <h3 className="font-bold text-xl">{t.settleDebt}</h3>
               <button 
                 onClick={() => setShowSettleModal(false)} 
@@ -774,24 +959,24 @@ const handleOpenInitBal = (typeItem) => {
               <div className="flex gap-2">
                 <button 
                   onClick={() => setSettleData({...settleData, mode: 'full', amount: settleData.remaining})} 
-                  className={`flex-1 p-3 rounded-lg border-2 font-bold transition-all hover:scale-105 ${
-                    settleData.mode === 'full' ? 'border-[#556B2F] bg-green-50 shadow-md' : 'border-gray-200'
+                  className={`flex-1 p-3 rounded-2xl border-2 font-black transition-all ${
+                    settleData.mode === 'full' ? 'border-[#556B2F] dark:border-red-400 bg-green-50 dark:bg-green-500/10 shadow-md' : 'border-gray-200 dark:border-white/15 bg-white dark:bg-white/5'
                   }`}
                 >
                   {t.full}
                 </button>
                 <button 
                   onClick={() => setSettleData({...settleData, mode: 'none', amount: 0})} 
-                  className={`flex-1 p-3 rounded-lg border-2 font-bold transition-all hover:scale-105 ${
-                    settleData.mode === 'none' ? 'border-red-600 bg-red-50 shadow-md' : 'border-gray-200'
+                  className={`flex-1 p-3 rounded-2xl border-2 font-black transition-all ${
+                    settleData.mode === 'none' ? 'border-red-600 bg-red-50 dark:bg-red-500/10 shadow-md' : 'border-gray-200 dark:border-white/15 bg-white dark:bg-white/5'
                   }`}
                 >
                   {t.credit}
                 </button>
                 <button 
                   onClick={() => setSettleData({...settleData, mode: 'partial', amount: ''})} 
-                  className={`flex-1 p-3 rounded-lg border-2 font-bold transition-all hover:scale-105 ${
-                    settleData.mode === 'partial' ? 'border-blue-600 bg-blue-50 shadow-md' : 'border-gray-200'
+                  className={`flex-1 p-3 rounded-2xl border-2 font-black transition-all ${
+                    settleData.mode === 'partial' ? 'border-blue-600 bg-blue-50 dark:bg-blue-500/10 shadow-md' : 'border-gray-200 dark:border-white/15 bg-white dark:bg-white/5'
                   }`}
                 >
                   {t.partial}
@@ -801,20 +986,20 @@ const handleOpenInitBal = (typeItem) => {
               {settleData.mode === 'partial' && (
                 <input 
                   type="number" 
-                  className="w-full border-2 p-4 rounded-xl outline-none focus:border-[#556B2F] text-center font-bold" 
+                  className="w-full border-2 p-4 rounded-2xl outline-none focus:border-[#556B2F] dark:focus:border-red-400 text-center font-black bg-white dark:bg-white/5 text-[#1D1510] dark:text-white border-gray-200 dark:border-white/15" 
                   placeholder={t.enterAmount}
                   onChange={(e) => setSettleData({...settleData, amount: e.target.value})}
                 />
               )}
 
-              <div className="text-center font-bold text-gray-600 bg-gradient-to-r from-gray-50 to-gray-100 p-5 rounded-xl border-2 border-dashed">
+              <div className="text-center font-black text-gray-600 dark:text-white/80 bg-black/5 dark:bg-white/10 p-5 rounded-2xl border border-black/10 dark:border-white/10">
                 <p className="text-sm mb-2">{t.amountToPay}</p>
-                <p className="text-[#556B2F] text-3xl">{settleData.amount} EGP</p>
+                <p className="text-[#556B2F] dark:text-green-300 text-3xl">{settleData.amount} EGP</p>
               </div>
 
               <button 
                 onClick={submitSettlePayment} 
-                className="w-full bg-[#3E2723] text-white py-4 rounded-xl font-bold text-lg hover:bg-black transition-all hover:scale-105 shadow-lg"
+                className="w-full bg-[#3E2723] dark:bg-red-600 text-white py-4 rounded-2xl font-black text-lg hover:bg-black dark:hover:bg-red-700 transition-all shadow-lg border border-black/10 dark:border-white/10"
               >
                 {t.confirmPayment}
               </button>
@@ -825,8 +1010,8 @@ const handleOpenInitBal = (typeItem) => {
 {/* MODAL 4: OPENING STOCK (INITIAL BALANCE) */}
       {initBalModal.isOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-fade-in">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden animate-scale-in">
-            <div className="bg-purple-700 p-5 text-white flex justify-between items-center">
+          <div className="bg-white dark:bg-[#0A0B0D] rounded-3xl shadow-2xl w-full max-w-md overflow-hidden animate-scale-in border border-black/10 dark:border-white/10">
+            <div className="bg-purple-700 dark:bg-purple-700/90 p-5 text-white flex justify-between items-center border-b border-black/10 dark:border-white/10">
               <h3 className="font-bold text-xl flex items-center gap-2">
                 <i className="fa-solid fa-box-archive"></i>
                 {lang === 'ar' ? 'إضافة رصيد أول المدة' : 'Add Opening Stock'}
@@ -840,23 +1025,23 @@ const handleOpenInitBal = (typeItem) => {
             </div>
             
             <form onSubmit={submitInitialBalance} className="p-8 space-y-4">
-              <div className="bg-purple-50 p-4 rounded-xl border border-purple-100 text-center">
-                <p className="text-xs font-bold text-purple-400 uppercase mb-1">
+              <div className="bg-purple-50 dark:bg-purple-500/10 p-4 rounded-2xl border border-purple-100 dark:border-purple-500/20 text-center">
+                <p className="text-xs font-black text-purple-400 dark:text-purple-200 uppercase mb-1">
                   {lang === 'ar' ? 'الصنف' : 'Item'}
                 </p>
-                <p className="text-lg font-black text-purple-900">
+                <p className="text-lg font-black text-purple-900 dark:text-white">
                   {initBalModal.item?.name}
                 </p>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-gray-500 uppercase mb-1">
+                <label className="block text-xs font-black text-gray-500 dark:text-white/60 uppercase mb-1">
                   {lang === 'ar' ? 'تاريخ الرصيد' : 'Date'}
                 </label>
                 <input 
                   type="date" 
                   required
-                  className="w-full p-3 border-2 border-gray-200 rounded-xl font-bold focus:border-purple-500 focus:ring-0 outline-none transition-all"
+                  className="w-full p-3 border-2 border-gray-200 dark:border-white/15 rounded-2xl font-bold focus:border-purple-500 dark:focus:border-purple-400 focus:ring-0 outline-none transition-all bg-white dark:bg-white/5 text-[#1D1510] dark:text-white"
                   value={initBalData.date}
                   onChange={e => setInitBalData({...initBalData, date: e.target.value})}
                 />
@@ -864,7 +1049,7 @@ const handleOpenInitBal = (typeItem) => {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold text-gray-500 uppercase mb-1">
+                  <label className="block text-xs font-black text-gray-500 dark:text-white/60 uppercase mb-1">
                     {lang === 'ar' ? 'الوزن (كجم)' : 'Weight (KG)'}
                   </label>
                   <input 
@@ -872,13 +1057,13 @@ const handleOpenInitBal = (typeItem) => {
                     step="0.001"
                     required
                     placeholder="0.00"
-                    className="w-full p-3 border-2 border-gray-200 rounded-xl font-bold focus:border-purple-500 outline-none transition-all"
+                    className="w-full p-3 border-2 border-gray-200 dark:border-white/15 rounded-2xl font-bold focus:border-purple-500 dark:focus:border-purple-400 outline-none transition-all bg-white dark:bg-white/5 text-[#1D1510] dark:text-white"
                     value={initBalData.weight}
                     onChange={e => setInitBalData({...initBalData, weight: e.target.value})}
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-gray-500 uppercase mb-1">
+                  <label className="block text-xs font-black text-gray-500 dark:text-white/60 uppercase mb-1">
                     {lang === 'ar' ? 'السعر / كجم' : 'Price / KG'}
                   </label>
                   <input 
@@ -886,14 +1071,14 @@ const handleOpenInitBal = (typeItem) => {
                     step="0.01"
                     required
                     placeholder="0.00"
-                    className="w-full p-3 border-2 border-gray-200 rounded-xl font-bold focus:border-purple-500 outline-none transition-all"
+                    className="w-full p-3 border-2 border-gray-200 dark:border-white/15 rounded-2xl font-bold focus:border-purple-500 dark:focus:border-purple-400 outline-none transition-all bg-white dark:bg-white/5 text-[#1D1510] dark:text-white"
                     value={initBalData.price}
                     onChange={e => setInitBalData({...initBalData, price: e.target.value})}
                   />
                 </div>
               </div>
 
-              <div className="bg-gray-50 p-3 rounded-lg flex justify-between items-center text-sm font-bold text-gray-600">
+              <div className="bg-black/5 dark:bg-white/5 p-3 rounded-2xl flex justify-between items-center text-sm font-bold text-gray-600 dark:text-white/70 border border-black/5 dark:border-white/10">
                 <span>{lang === 'ar' ? 'الإجمالي:' : 'Total Value:'}</span>
                 <span className="text-purple-700 text-lg">
                   {((parseFloat(initBalData.weight) || 0) * (parseFloat(initBalData.price) || 0)).toFixed(2)} EGP
@@ -903,7 +1088,7 @@ const handleOpenInitBal = (typeItem) => {
               <button 
                 type="submit" 
                 disabled={loading}
-                className="w-full bg-purple-600 hover:bg-purple-800 text-white py-4 rounded-xl font-black shadow-lg hover:shadow-xl transition-all flex items-center justify-center gap-2 mt-4 hover:scale-105"
+                className="w-full bg-purple-600 hover:bg-purple-800 text-white py-4 rounded-2xl font-black shadow-lg hover:shadow-xl transition-all flex items-center justify-center gap-2 mt-4 border border-black/10 dark:border-white/10"
               >
                 {loading ? <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div> : <i className="fa-solid fa-save"></i>}
                 {lang === 'ar' ? 'حفظ الرصيد' : 'Save Balance'}

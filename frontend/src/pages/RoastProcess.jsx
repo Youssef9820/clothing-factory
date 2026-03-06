@@ -1,13 +1,19 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import api from '../api';
 import { useNavigate } from 'react-router-dom';
 import './RoastProcess.css';
 
 const RoastProcess = ({ lang }) => {
   const navigate = useNavigate();
+  const latestGreenRequestId = useRef(0);
   
   // Data States
   const [greenStock, setGreenStock] = useState([]);
+
+  // Time Machine States
+  const [selectedMonth, setSelectedMonth] = useState(2);
+  const [selectedYear, setSelectedYear] = useState(2026);
+  const [availableDates, setAvailableDates] = useState({ months: [], years: [], months_by_year: {} });
   
   // Form States
   const [selectedGreenCoffee, setSelectedGreenCoffee] = useState('');
@@ -23,13 +29,64 @@ const RoastProcess = ({ lang }) => {
 
   useEffect(() => {
     fetchInitialData();
+  }, [selectedMonth, selectedYear]);
+
+  useEffect(() => {
+    setSelectedGreenCoffee('');
+  }, [selectedMonth, selectedYear]);
+
+  useEffect(() => {
+    const fetchAvailableDates = async () => {
+      try {
+        const res = await api.get('/api/products/reports/available-dates/');
+        const payload = res.data || {};
+        setAvailableDates(payload);
+
+        const years = payload.years || [];
+        const monthsByYear = payload.months_by_year || {};
+        const today = new Date();
+        const currYear = today.getFullYear();
+        const currMonth = today.getMonth() + 1;
+
+        let initYear;
+        let initMonth;
+        const currMonths = monthsByYear[String(currYear)] || [];
+        if (years.includes(currYear) && currMonths.includes(currMonth)) {
+          initYear = currYear;
+          initMonth = currMonth;
+        } else {
+          initYear = years.length ? years[years.length - 1] : 2026;
+          const initMonths = monthsByYear[String(initYear)] || payload.months || [2];
+          initMonth = initMonths.length ? initMonths[initMonths.length - 1] : 2;
+        }
+
+        setSelectedYear(initYear);
+        setSelectedMonth(initMonth);
+      } catch {
+        setAvailableDates({ months: [2], years: [2026], months_by_year: { '2026': [2] } });
+        setSelectedYear(2026);
+        setSelectedMonth(2);
+      }
+    };
+
+    fetchAvailableDates();
   }, []);
+
+  useEffect(() => {
+    const monthsForYear =
+      availableDates.months_by_year?.[String(selectedYear)] || availableDates.months || [];
+    if (monthsForYear.length && !monthsForYear.includes(selectedMonth)) {
+      setSelectedMonth(monthsForYear[0]);
+    }
+  }, [availableDates, selectedYear, selectedMonth]);
 
   const fetchInitialData = async () => {
     try {
+      const requestId = ++latestGreenRequestId.current;
       setLoading(true);
       setError(null);
-      const res = await api.get('/api/products/green-coffee/', { timeout: 10000 });
+      const res = await api.get(`/api/products/green-coffee/?month=${selectedMonth}&year=${selectedYear}`, { timeout: 10000 });
+      if (requestId !== latestGreenRequestId.current) return;
       setGreenStock(res.data || []);
     } catch (err) {
       const errorMessage = err.response?.data?.message || 
@@ -87,7 +144,9 @@ const RoastProcess = ({ lang }) => {
         coffee_type_id: selectedGreenCoffee,
         roast_level: roastLevel,
         input_weight: inputWeight,
-        output_weight: outputWeight
+        output_weight: outputWeight,
+        month: selectedMonth,
+        year: selectedYear
       }, { timeout: 10000 });
 
       showNotification('success', lang === 'ar' ? 'تم التحميص بنجاح!' : 'Roasting Successful!');
@@ -173,7 +232,7 @@ const RoastProcess = ({ lang }) => {
   // Loading State - Premium
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-gradient-to-br from-[#3E2723] via-[#4E342E] to-black">
+      <div className="flex items-center justify-center min-h-screen bg-[#F7F3EA] dark:bg-[#07080A]">
         <div className="text-center space-y-8">
           <div className="relative w-32 h-32 mx-auto">
             <div className="absolute inset-0 border-8 border-orange-500/20 rounded-full"></div>
@@ -185,7 +244,7 @@ const RoastProcess = ({ lang }) => {
           </div>
           
           <div className="space-y-3">
-            <p className="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-orange-400 via-amber-400 to-yellow-400 animate-gradient-text">
+            <p className="text-2xl font-black text-[#1D1510] dark:text-white tracking-tight">
               {lang === 'ar' ? 'جاري التحميل...' : 'Loading Roastery...'}
             </p>
             <div className="flex items-center justify-center gap-2">
@@ -202,8 +261,8 @@ const RoastProcess = ({ lang }) => {
   // Error State - Premium
   if (error) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-gradient-to-br from-red-900 via-rose-900 to-pink-900 p-6">
-        <div className="bg-white/10 backdrop-blur-xl rounded-[3rem] border-2 border-white/20 p-12 max-w-lg w-full text-center space-y-8 shadow-2xl">
+      <div className="flex items-center justify-center min-h-screen bg-[#F7F3EA] dark:bg-[#07080A] p-6">
+        <div className="bg-[#FBF8F1] dark:bg-white/10 backdrop-blur-xl rounded-[3rem] border-2 border-black/10 dark:border-white/20 p-12 max-w-lg w-full text-center space-y-8 shadow-2xl">
           <div className="relative w-32 h-32 mx-auto">
             <div className="absolute inset-0 bg-gradient-to-br from-red-500 to-rose-600 rounded-full animate-pulse-slow opacity-20"></div>
             <div className="absolute inset-0 flex items-center justify-center">
@@ -214,12 +273,12 @@ const RoastProcess = ({ lang }) => {
           </div>
           
           <div className="space-y-4">
-            <h3 className="text-3xl font-black text-white">
+            <h3 className="text-3xl font-black text-[#1D1510] dark:text-white">
               {lang === 'ar' ? 'حدث خطأ' : 'Error Occurred'}
             </h3>
-            <p className="text-white/80 font-semibold text-lg">{error.message}</p>
+            <p className="text-[#5A4B41] dark:text-white/80 font-semibold text-lg">{error.message}</p>
             {error.isNetworkError && (
-              <p className="text-white/60 text-sm font-medium">
+              <p className="text-[#6B5B51] dark:text-white/60 text-sm font-medium">
                 {lang === 'ar' ? 'تحقق من اتصال الإنترنت' : 'Check your internet connection'}
               </p>
             )}
@@ -238,7 +297,7 @@ const RoastProcess = ({ lang }) => {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-orange-50/30 pb-20">
+    <div className="min-h-screen bg-[#F7F3EA] dark:bg-[#07080A] pb-20">
       {/* Notification Toast - Premium */}
       {notification && (
         <div className="fixed top-4 right-4 z-50 animate-slide-in">
@@ -301,56 +360,79 @@ const RoastProcess = ({ lang }) => {
             </div>
 
             {/* Right: Quick Stats */}
-            <div className="flex gap-4">
-              <div className="bg-white/20 backdrop-blur-md rounded-2xl p-4 border border-white/30">
+            <div className="flex gap-4 items-center flex-wrap">
+              <div className="flex gap-2">
+                <select
+                  value={selectedMonth}
+                  onChange={(e) => setSelectedMonth(parseInt(e.target.value))}
+                  className="p-2 border-2 border-white/30 rounded-lg font-bold text-white outline-none bg-white/10 backdrop-blur-md focus:border-white/60 dark:border-white/30 dark:bg-white/10"
+                >
+                  {(availableDates.months_by_year?.[String(selectedYear)] || availableDates.months || []).map(m => (
+                    <option key={m} value={m} className="text-gray-900 bg-white dark:bg-[#0A0B0D] dark:text-white">
+                      {new Date(2000, m - 1).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-US', { month: 'long' })}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={selectedYear}
+                  onChange={(e) => setSelectedYear(parseInt(e.target.value))}
+                  className="p-2 border-2 border-white/30 rounded-lg font-bold text-white outline-none bg-white/10 backdrop-blur-md focus:border-white/60 dark:border-white/30 dark:bg-white/10"
+                >
+                  {(availableDates.years || [2026]).map(y => (
+                    <option key={y} value={y} className="text-gray-900 bg-white dark:bg-[#0A0B0D] dark:text-white">{y}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="bg-white/20 backdrop-blur-md rounded-2xl p-4 border border-white/30 dark:border-white/10 dark:bg-[#0A0B0D]">
                 <p className="text-xs font-black text-white/70 uppercase mb-1">
                   {lang === 'ar' ? 'متاح' : 'Available'}
                 </p>
-                <p className="text-2xl font-black text-white">
+                <p className="text-2xl font-black text-white dark:text-white">
                   {greenStock.length}
                 </p>
-                <p className="text-xs font-bold text-white/60">
+                <p className="text-xs font-bold text-white/60 dark:text-white/60">
                   {lang === 'ar' ? 'أنواع' : 'Types'}
                 </p>
               </div>
             </div>
+
           </div>
         </div>
+        {/* End Hero Header */}
 
         {/* Main Content Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-          
           {/* LEFT COLUMN: INPUTS */}
           <div className="space-y-6">
-            
             {/* 1. Select Green Coffee - Premium Card */}
-            <div className="bg-white rounded-[2rem] p-8 shadow-xl border-2 border-gray-100 hover:shadow-2xl transition-all duration-300 input-card">
+            <div className="bg-[#FBF8F1] dark:bg-[#0A0B0D] rounded-[2rem] p-8 shadow-xl border-2 border-black/10 dark:border-white/10 hover:shadow-2xl transition-all duration-300 input-card">
               <div className="flex items-center gap-3 mb-6">
                 <div className="w-12 h-12 bg-gradient-to-br from-green-500 to-emerald-600 rounded-xl flex items-center justify-center">
                   <i className="fa-solid fa-seedling text-white text-xl"></i>
                 </div>
-                <label className="text-base font-black text-gray-700 uppercase tracking-wide">
+                <label className="text-base font-black text-[#1D1510] dark:text-white uppercase tracking-wide">
                   {lang === 'ar' ? 'اختر البن الأخضر' : 'Select Green Coffee'}
                 </label>
               </div>
 
               <select
-                className="w-full p-5 border-3 border-gray-200 rounded-2xl font-bold text-lg outline-none focus:border-green-500 focus:shadow-lg transition-all cursor-pointer bg-gradient-to-r from-white to-gray-50 hover:from-gray-50 hover:to-white"
+                className="w-full p-5 border-2 border-black/10 dark:border-white/10 rounded-2xl font-bold text-lg outline-none focus:border-[#556B2F] dark:focus:border-red-500 focus:shadow-lg transition-all cursor-pointer bg-white dark:bg-[#0A0B0D] text-[#1D1510] dark:text-white"
                 value={selectedGreenCoffee}
                 onChange={(e) => setSelectedGreenCoffee(e.target.value)}
               >
-                <option value="">
+                <option value="" className="text-gray-500 bg-white dark:bg-[#0A0B0D] dark:text-white/60">
                   {lang === 'ar' ? '-- اختر الصنف --' : '-- Select Origin --'}
                 </option>
                 {greenStock.map(item => (
-                  <option key={item.id} value={item.id}>
+                  <option key={item.id} value={item.id} className="text-gray-900 bg-white dark:bg-[#0A0B0D] dark:text-white">
                     {item.name} ({lang === 'ar' ? 'متوفر:' : 'Stock:'} {parseFloat(item.total_weight).toFixed(2)}kg)
                   </option>
                 ))}
               </select>
 
               {selectedGreenCoffee && (
-                <div className="mt-6 p-4 bg-gradient-to-r from-green-50 to-emerald-50 rounded-xl border-2 border-green-200 animate-fade-in">
+                <div className="mt-6 p-4 bg-gradient-to-r from-green-50 to-emerald-50 dark:from-white/5 dark:to-white/5 rounded-xl border-2 border-green-200 dark:border-white/10 animate-fade-in">
                   <div className="grid grid-cols-2 gap-4">
                     <div>
                       <p className="text-xs font-black text-green-600 uppercase mb-1">
@@ -378,51 +460,49 @@ const RoastProcess = ({ lang }) => {
             </div>
 
             {/* 2. Roast Level - Premium Selection */}
-            <div className="bg-white rounded-[2rem] p-8 shadow-xl border-2 border-gray-100 hover:shadow-2xl transition-all duration-300 input-card">
+            <div className="bg-[#FBF8F1] dark:bg-[#0A0B0D] rounded-[2rem] p-8 shadow-xl border-2 border-black/10 dark:border-white/10 hover:shadow-2xl transition-all duration-300 input-card">
               <div className="flex items-center gap-3 mb-6">
                 <div className={`w-12 h-12 bg-gradient-to-br ${currentRoastConfig.gradient} rounded-xl flex items-center justify-center`}>
                   <i className={`fa-solid ${currentRoastConfig.icon} text-white text-xl`}></i>
                 </div>
-                <label className="text-base font-black text-gray-700 uppercase tracking-wide">
+                <label className="text-base font-black text-[#1D1510] dark:text-white uppercase tracking-wide">
                   {lang === 'ar' ? 'درجة التحميص' : 'Roast Level'}
                 </label>
               </div>
 
               <div className="grid grid-cols-2 gap-4">
-                {[
-                  { id: 'light', name: lang === 'ar' ? 'فاتح' : 'Light', gradient: 'from-orange-400 via-amber-500 to-yellow-500', icon: 'fa-sun' },
-                  { id: 'medium', name: lang === 'ar' ? 'وسط' : 'Medium', gradient: 'from-amber-600 via-orange-700 to-red-600', icon: 'fa-fire' },
-                  { id: 'dark', name: lang === 'ar' ? 'غامق' : 'Dark', gradient: 'from-stone-800 via-zinc-900 to-black', icon: 'fa-fire-flame-curved' },
-                  { id: 'specialty', name: 'Specialty', gradient: 'from-purple-600 via-pink-600 to-rose-600', icon: 'fa-gem' },
-                ].map(lvl => (
-                  <button
-                    key={lvl.id}
-                    onClick={() => setRoastLevel(lvl.id)}
-                    className={`relative py-5 rounded-2xl font-black text-base border-3 transition-all duration-300 overflow-hidden ${
-                      roastLevel === lvl.id 
-                        ? `bg-gradient-to-br ${lvl.gradient} text-white border-transparent shadow-2xl scale-105` 
-                        : 'bg-gradient-to-r from-gray-50 to-white text-gray-400 border-gray-200 hover:border-gray-300 hover:scale-102'
-                    }`}
-                  >
-                    {roastLevel === lvl.id && (
-                      <div className="absolute inset-0 bg-white/10 animate-pulse-slow"></div>
-                    )}
-                    <span className="relative flex items-center justify-center gap-2">
-                      <i className={`fa-solid ${lvl.icon}`}></i>
-                      {lvl.name}
-                    </span>
-                  </button>
-                ))}
+                {['light', 'medium', 'dark', 'specialty'].map((lvlId) => {
+                  const lvl = getRoastConfig(lvlId);
+                  return (
+                    <button
+                      key={lvlId}
+                      onClick={() => setRoastLevel(lvlId)}
+                      className={`relative py-5 rounded-2xl font-black text-base border-3 transition-all duration-300 overflow-hidden ${
+                        roastLevel === lvlId
+                          ? `bg-gradient-to-br ${lvl.gradient} text-white border-transparent shadow-2xl scale-105`
+                          : 'bg-gradient-to-r from-gray-50 to-white dark:from-[#0A0B0D] dark:to-[#0A0B0D] text-gray-400 dark:text-white/80 border-gray-200 dark:border-white/10 hover:border-gray-300 dark:hover:border-white/20 hover:scale-102'
+                      }`}
+                    >
+                      {roastLevel === lvlId && (
+                        <div className="absolute inset-0 bg-white/10 animate-pulse-slow"></div>
+                      )}
+                      <span className="relative flex items-center justify-center gap-2">
+                        <i className={`fa-solid ${lvl.icon}`}></i>
+                        {lvl.name}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
             {/* 3. Weights - Premium Input */}
-            <div className="bg-white rounded-[2rem] p-8 shadow-xl border-2 border-gray-100 hover:shadow-2xl transition-all duration-300 input-card">
+            <div className="bg-[#FBF8F1] dark:bg-[#0A0B0D] rounded-[2rem] p-8 shadow-xl border-2 border-black/10 dark:border-white/10 hover:shadow-2xl transition-all duration-300 input-card">
               <div className="flex items-center gap-3 mb-6">
                 <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-xl flex items-center justify-center">
                   <i className="fa-solid fa-weight-scale text-white text-xl"></i>
                 </div>
-                <label className="text-base font-black text-gray-700 uppercase tracking-wide">
+                <label className="text-base font-black text-[#1D1510] dark:text-white uppercase tracking-wide">
                   {lang === 'ar' ? 'الأوزان' : 'Weights'}
                 </label>
               </div>
@@ -431,22 +511,23 @@ const RoastProcess = ({ lang }) => {
                 {/* Input Weight */}
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
-                    <label className="text-xs font-black text-gray-500 uppercase tracking-wider">
+                    <label className="text-xs font-black text-[#6B5B51] dark:text-white/60 uppercase tracking-wider">
                       {lang === 'ar' ? 'وزن الدخول (أخضر)' : 'Input (Green)'}
                     </label>
-                    <span className="text-xs font-bold text-green-600 bg-green-50 px-2 py-1 rounded-full">
+                    <span className="text-xs font-bold text-green-600 bg-green-50 dark:bg-green-900/40 dark:text-green-200 px-2 py-1 rounded-full">
                       <i className="fa-solid fa-seedling mr-1"></i>
                       {lang === 'ar' ? 'أخضر' : 'Green'}
                     </span>
                   </div>
+
                   <div className="relative group">
                     <input
                       type="number"
                       step="0.01"
-                      className={`w-full p-5 bg-gradient-to-r from-green-50 to-emerald-50 rounded-2xl font-black text-2xl outline-none border-3 transition-all ${
+                      className={`w-full p-5 bg-gradient-to-r from-green-50 to-emerald-50 dark:from-white/5 dark:to-white/5 rounded-2xl font-black text-2xl outline-none border-3 transition-all ${
                         selectedGreenCoffee && parseFloat(inputWeight || 0) > availableStock
                           ? 'border-red-500 text-red-600 animate-shake'
-                          : 'border-green-200 text-green-700 focus:border-green-500 focus:shadow-lg'
+                          : 'border-green-200 text-green-700 focus:border-green-500 focus:shadow-lg dark:text-white dark:border-white/10 dark:focus:border-red-500'
                       }`}
                       value={inputWeight}
                       onChange={(e) => setInputWeight(e.target.value)}
@@ -466,19 +547,20 @@ const RoastProcess = ({ lang }) => {
                 {/* Output Weight */}
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
-                    <label className="text-xs font-black text-gray-500 uppercase tracking-wider">
+                    <label className="text-xs font-black text-[#6B5B51] dark:text-white/60 uppercase tracking-wider">
                       {lang === 'ar' ? 'وزن الخروج (محمص)' : 'Output (Roasted)'}
                     </label>
-                    <span className="text-xs font-bold text-orange-600 bg-orange-50 px-2 py-1 rounded-full">
+                    <span className="text-xs font-bold text-orange-600 bg-orange-50 dark:bg-orange-900/40 dark:text-orange-200 px-2 py-1 rounded-full">
                       <i className="fa-solid fa-fire mr-1"></i>
                       {lang === 'ar' ? 'محمص' : 'Roasted'}
                     </span>
                   </div>
+
                   <div className="relative group">
                     <input
                       type="number"
                       step="0.01"
-                      className="w-full p-5 bg-gradient-to-r from-orange-50 to-amber-50 rounded-2xl font-black text-2xl text-orange-700 outline-none border-3 border-orange-200 focus:border-orange-500 focus:shadow-lg transition-all"
+                      className="w-full p-5 bg-gradient-to-r from-orange-50 to-amber-50 dark:from-white/5 dark:to-white/5 rounded-2xl font-black text-2xl text-orange-700 dark:text-white outline-none border-3 border-orange-200 dark:border-white/10 focus:border-orange-500 dark:focus:border-red-500 focus:shadow-lg transition-all"
                       value={outputWeight}
                       onChange={(e) => setOutputWeight(e.target.value)}
                     />
@@ -491,23 +573,23 @@ const RoastProcess = ({ lang }) => {
 
               {/* Visual Weight Flow */}
               {inputWeight && outputWeight && (
-                <div className="mt-6 p-4 bg-gradient-to-r from-gray-50 to-gray-100 rounded-2xl animate-fade-in">
+                <div className="mt-6 p-4 bg-gradient-to-r from-gray-50 to-gray-100 dark:from-white/5 dark:to-white/5 rounded-2xl animate-fade-in">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
                       <div className="w-10 h-10 bg-green-500 rounded-xl flex items-center justify-center">
                         <span className="text-white font-black text-xs">{inputWeight}</span>
                       </div>
-                      <i className="fa-solid fa-arrow-right text-gray-400"></i>
+                      <i className="fa-solid fa-arrow-right text-gray-400 dark:text-white/40"></i>
                       <div className="w-10 h-10 bg-red-500 rounded-xl flex items-center justify-center">
                         <span className="text-white font-black text-xs">{lossWeight}</span>
                       </div>
-                      <i className="fa-solid fa-arrow-right text-gray-400"></i>
+                      <i className="fa-solid fa-arrow-right text-gray-400 dark:text-white/40"></i>
                       <div className="w-10 h-10 bg-orange-500 rounded-xl flex items-center justify-center">
                         <span className="text-white font-black text-xs">{outputWeight}</span>
                       </div>
                     </div>
                     <div className="text-right">
-                      <p className="text-xs font-bold text-gray-500">
+                      <p className="text-xs font-bold text-gray-500 dark:text-white/60">
                         {lang === 'ar' ? 'الفاقد' : 'Loss'}
                       </p>
                       <p className={`text-xl font-black ${
